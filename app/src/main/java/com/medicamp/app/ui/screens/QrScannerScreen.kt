@@ -63,6 +63,7 @@ import com.medicamp.app.ui.i18n.LocalAppStrings
 import com.medicamp.app.util.QrPayloadParser
 import java.util.concurrent.Executors
 
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 @Composable
 fun QrScannerScreen(
     onParticipantMatched: (ParticipantWithAttendance) -> Unit,

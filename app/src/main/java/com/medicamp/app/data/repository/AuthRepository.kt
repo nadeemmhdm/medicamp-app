@@ -1,0 +1,251 @@
+package com.medicamp.app.data.repository
+
+import android.content.Context
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
+import com.medicamp.app.data.model.StaffRole
+import com.medicamp.app.data.model.StaffUser
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.tasks.await
+import javax.inject.Inject
+import javax.inject.Singleton
+
+sealed interface AuthResult {
+    data class Success(val staff: StaffUser) : AuthResult
+    data object Unauthorized : AuthResult
+    data object Disabled : AuthResult
+    data class Error(val message: String) : AuthResult
+}
+
+@Singleton
+class AuthRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val auth: FirebaseAuth?,
+    private val database: FirebaseDatabase?
+) {
+
+    fun observeAuthStaff(): Flow<StaffUser?> = callbackFlow {
+        if (auth == null || database == null) {
+            trySend(null)
+            awaitClose { }
+            return@callbackFlow
+        }
+
+        var staffListener: ValueEventListener? = null
+        var staffUid: String? = null
+
+        val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            val user = firebaseAuth.currentUser
+            staffListener?.let { listener ->
+                staffUid?.let { uid ->
+                    database.getReference("staff").child(uid).removeEventListener(listener)
+                }
+            }
+            staffListener = null
+            staffUid = null
+
+            if (user == null) {
+                trySend(null)
+                return@AuthStateListener
+            }
+
+            staffUid = user.uid
+            val ref = database.getReference("staff").child(user.uid)
+            val listener = object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    if (snapshot.exists()) {
+                        val parsed = parseStaffSnapshot(user.uid, user.email.orEmpty(), snapshot)
+                        if (parsed != null && parsed.active) {
+                            trySend(parsed)
+                        } else {
+                            auth.signOut()
+                            trySend(null)
+                        }
+                    } else {
+                        // Backward-compatible check against existing website `/admins/{uid}`
+                        database.getReference("admins").child(user.uid).get()
+                            .addOnSuccessListener { adminSnap ->
+                                if (adminSnap.exists() && adminSnap.getValue(Boolean::class.java) == true) {
+                                    trySend(
+                                        StaffUser(
+                                            uid = user.uid,
+                                            email = user.email.orEmpty(),
+                                            name = user.displayName ?: "Admin",
+                                            role = StaffRole.ADMIN,
+                                            active = true
+                                        )
+                                    )
+                                } else {
+                                    auth.signOut()
+                                    trySend(null)
+                                }
+                            }
+                            .addOnFailureListener {
+                                trySend(null)
+                            }
+                    }
+                }
+
+                override fun onCancelled(error: DatabaseError) {
+                    trySend(null)
+                }
+            }
+            staffListener = listener
+            ref.addValueEventListener(listener)
+        }
+
+        auth.addAuthStateListener(authListener)
+        awaitClose {
+            auth.removeAuthStateListener(authListener)
+            staffListener?.let { listener ->
+                staffUid?.let { uid ->
+                    database.getReference("staff").child(uid).removeEventListener(listener)
+                }
+            }
+        }
+    }
+
+    suspend fun signIn(email: String, password: String): AuthResult {
+        if (auth == null || database == null) {
+            return AuthResult.Error("Firebase is not configured. Add app/google-services.json.")
+        }
+        return try {
+            val res = auth.signInWithEmailAndPassword(email.trim(), password).await()
+            val user = res.user ?: return AuthResult.Unauthorized
+            val staffSnap = database.getReference("staff").child(user.uid).get().await()
+            if (staffSnap.exists()) {
+                val staff = parseStaffSnapshot(user.uid, user.email.orEmpty(), staffSnap)
+                when {
+                    staff == null -> {
+                        auth.signOut()
+                        AuthResult.Unauthorized
+                    }
+                    !staff.active -> {
+                        auth.signOut()
+                        AuthResult.Disabled
+                    }
+                    else -> AuthResult.Success(staff)
+                }
+            } else {
+                val adminSnap = database.getReference("admins").child(user.uid).get().await()
+                if (adminSnap.exists() && adminSnap.getValue(Boolean::class.java) == true) {
+                    AuthResult.Success(
+                        StaffUser(
+                            uid = user.uid,
+                            email = user.email.orEmpty(),
+                            name = user.displayName ?: "Admin",
+                            role = StaffRole.ADMIN,
+                            active = true
+                        )
+                    )
+                } else {
+                    auth.signOut()
+                    AuthResult.Unauthorized
+                }
+            }
+        } catch (e: Exception) {
+            AuthResult.Error(e.localizedMessage ?: "Authentication failed")
+        }
+    }
+
+    suspend fun sendPasswordReset(email: String): Result<Unit> {
+        if (auth == null) return Result.failure(IllegalStateException("Firebase not configured"))
+        return runCatching {
+            auth.sendPasswordResetEmail(email.trim()).await()
+            Unit
+        }
+    }
+
+    fun signOut() {
+        auth?.signOut()
+    }
+
+    /**
+     * Admin-only: Provisions a new staff account using a secondary FirebaseApp so the
+     * current Admin session is never interrupted.
+     */
+    suspend fun createStaffAccount(
+        name: String,
+        email: String,
+        password: String,
+        role: StaffRole,
+        adminUid: String
+    ): Result<StaffUser> {
+        if (auth == null || database == null) {
+            return Result.failure(IllegalStateException("Firebase not configured"))
+        }
+        return runCatching {
+            val primaryApp = FirebaseApp.getInstance()
+            val secondaryName = "MedicampStaffProvisioner"
+            val secondaryApp = FirebaseApp.getApps(context).firstOrNull { it.name == secondaryName }
+                ?: FirebaseApp.initializeApp(context, primaryApp.options, secondaryName)
+
+            val secondaryAuth = FirebaseAuth.getInstance(secondaryApp)
+            val created = secondaryAuth.createUserWithEmailAndPassword(email.trim(), password).await()
+            val newUid = created.user?.uid ?: error("Failed to allocate user UID")
+            secondaryAuth.signOut()
+
+            val now = System.currentTimeMillis()
+            val staffMap = mapOf(
+                "uid" to newUid,
+                "email" to email.trim(),
+                "name" to name.trim(),
+                "role" to role.wireValue,
+                "active" to true,
+                "canCorrectAttendance" to (role == StaffRole.ADMIN),
+                "createdAt" to now,
+                "createdBy" to adminUid
+            )
+            val updates = mutableMapOf<String, Any?>(
+                "staff/$newUid" to staffMap
+            )
+            if (role == StaffRole.ADMIN) {
+                updates["admins/$newUid"] = true
+            }
+            database.reference.updateChildren(updates).await()
+
+            StaffUser(
+                uid = newUid,
+                email = email.trim(),
+                name = name.trim(),
+                role = role,
+                active = true,
+                canCorrectAttendance = (role == StaffRole.ADMIN),
+                createdAt = now,
+                createdBy = adminUid
+            )
+        }
+    }
+
+    private fun parseStaffSnapshot(
+        uid: String,
+        fallbackEmail: String,
+        snap: DataSnapshot
+    ): StaffUser? {
+        val roleStr = snap.child("role").getValue(String::class.java)
+        val role = StaffRole.fromWire(roleStr) ?: return null
+        val active = snap.child("active").getValue(Boolean::class.java) ?: false
+        val email = snap.child("email").getValue(String::class.java) ?: fallbackEmail
+        val name = snap.child("name").getValue(String::class.java) ?: email.substringBefore("@")
+        val canCorrect = snap.child("canCorrectAttendance").getValue(Boolean::class.java) ?: false
+        val createdAt = snap.child("createdAt").getValue(Long::class.java) ?: 0L
+        val createdBy = snap.child("createdBy").getValue(String::class.java) ?: ""
+        return StaffUser(
+            uid = uid,
+            email = email,
+            name = name,
+            role = role,
+            active = active,
+            canCorrectAttendance = canCorrect,
+            createdAt = createdAt,
+            createdBy = createdBy
+        )
+    }
+}

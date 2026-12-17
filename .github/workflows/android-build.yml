@@ -10,6 +10,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -57,3 +59,18 @@ jobs:
         with:
           name: medicamp-release-apk
           path: app/build/outputs/apk/release/*.apk
+
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-${{ github.run_number }}
+          name: MEDICAMP Android v1.0.0 (Build ${{ github.run_number }})
+          body: |
+            Automated MEDICAMP Admin & Volunteer Android APK release from commit `${{ github.sha }}`.
+            - `app-release.apk` — Minified release build
+            - `app-debug.apk` — Debug build
+          files: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/debug/*.apk
+          make_latest: true

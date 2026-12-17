@@ -156,9 +156,9 @@ class AuthRepository @Inject constructor(
     }
 
     suspend fun sendPasswordReset(email: String): Result<Unit> {
-        if (auth == null) return Result.failure(IllegalStateException("Firebase not configured"))
+        val firebaseAuth = auth ?: return Result.failure(IllegalStateException("Firebase not configured"))
         return runCatching {
-            auth.sendPasswordResetEmail(email.trim()).await()
+            firebaseAuth.sendPasswordResetEmail(email.trim()).await()
             Unit
         }
     }
@@ -178,9 +178,10 @@ class AuthRepository @Inject constructor(
         role: StaffRole,
         adminUid: String
     ): Result<StaffUser> {
-        if (auth == null || database == null) {
+        if (auth == null) {
             return Result.failure(IllegalStateException("Firebase not configured"))
         }
+        val db = database ?: return Result.failure(IllegalStateException("Firebase not configured"))
         return runCatching {
             val primaryApp = FirebaseApp.getInstance()
             val secondaryName = "MedicampStaffProvisioner"
@@ -209,7 +210,7 @@ class AuthRepository @Inject constructor(
             if (role == StaffRole.ADMIN) {
                 updates["admins/$newUid"] = true
             }
-            database.reference.updateChildren(updates).await()
+            db.reference.updateChildren(updates).await()
 
             StaffUser(
                 uid = newUid,

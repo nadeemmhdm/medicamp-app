@@ -17,11 +17,14 @@ import com.medicamp.app.data.repository.MedicampRepository
 import com.medicamp.app.util.QrPayloadParser
 import com.medicamp.app.util.StatsCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -41,28 +44,44 @@ data class RegistrationFilterState(
     val pageLimit: Int = 30
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MedicampViewModel @Inject constructor(
     private val repository: MedicampRepository,
     private val authRepository: AuthRepository
 ) : ViewModel() {
 
+    private val _retryTrigger = MutableStateFlow(0)
+    private val authSession = combine(
+        authRepository.observeAuthStaff(),
+        _retryTrigger
+    ) { staff, _ -> staff }
+
     val databaseError: StateFlow<String?> = repository.databaseError
     val isLoadingRegistrations: StateFlow<Boolean> = repository.isLoadingRegistrations
 
-    val participants: StateFlow<List<ParticipantWithAttendance>> = combine(
-        repository.observeRegistrations(),
-        repository.observeAttendance()
-    ) { regs, attMap ->
-        regs.map { reg ->
-            val att = attMap[reg.regKey] ?: com.medicamp.app.data.model.AttendanceRecord(
-                regKey = reg.regKey,
-                registrationId = reg.registrationId,
-                campCheckedIn = reg.status == "checked_in" || reg.status == "completed"
-            )
-            ParticipantWithAttendance(reg, att)
+    val participants: StateFlow<List<ParticipantWithAttendance>> = authSession
+        .flatMapLatest { staff ->
+            if (staff == null) {
+                repository.clearDatabaseError()
+                flowOf(emptyList())
+            } else {
+                combine(
+                    repository.observeRegistrations(),
+                    repository.observeAttendance()
+                ) { regs, attMap ->
+                    regs.map { reg ->
+                        val att = attMap[reg.regKey] ?: com.medicamp.app.data.model.AttendanceRecord(
+                            regKey = reg.regKey,
+                            registrationId = reg.registrationId,
+                            campCheckedIn = reg.status == "checked_in" || reg.status == "completed"
+                        )
+                        ParticipantWithAttendance(reg, att)
+                    }
+                }
+            }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val stats: StateFlow<DashboardStats> = participants
         .map { StatsCalculator.calculate(it) }
@@ -71,11 +90,30 @@ class MedicampViewModel @Inject constructor(
     val campSettings: StateFlow<CampSettings> = repository.observeCampSettings()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CampSettings())
 
-    val staffList: StateFlow<List<StaffUser>> = repository.observeStaffList()
+    val staffList: StateFlow<List<StaffUser>> = authSession
+        .flatMapLatest { staff ->
+            if (staff?.role == StaffRole.ADMIN) {
+                repository.observeStaffList()
+            } else {
+                flowOf(emptyList())
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val auditLogs: StateFlow<List<AuditLogEntry>> = repository.observeAuditLogs()
+    val auditLogs: StateFlow<List<AuditLogEntry>> = authSession
+        .flatMapLatest { staff ->
+            if (staff?.role == StaffRole.ADMIN) {
+                repository.observeAuditLogs()
+            } else {
+                flowOf(emptyList())
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun retrySync() {
+        repository.clearDatabaseError()
+        _retryTrigger.value += 1
+    }
 
     private val _filterState = MutableStateFlow(RegistrationFilterState())
     val filterState: StateFlow<RegistrationFilterState> = _filterState.asStateFlow()

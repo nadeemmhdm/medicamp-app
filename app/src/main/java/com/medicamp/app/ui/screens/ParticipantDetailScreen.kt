@@ -72,7 +72,9 @@ import com.medicamp.app.data.model.ParticipantWithAttendance
 import com.medicamp.app.data.model.StaffRole
 import com.medicamp.app.data.model.StaffUser
 import com.medicamp.app.data.model.VALID_BLOOD_GROUPS
+import com.medicamp.app.ui.components.AnimatedGoBackButton
 import com.medicamp.app.ui.components.StatusPill
+import com.medicamp.app.ui.components.SwipeToConfirmSlider
 import com.medicamp.app.ui.i18n.LocalAppStrings
 import com.medicamp.app.ui.theme.MedicalAmber
 import com.medicamp.app.ui.theme.MedicalBlue
@@ -123,6 +125,7 @@ fun ParticipantDetailScreen(
     var showBloodGroupPicker by remember { mutableStateOf(false) }
     var showCorrectionDialog by remember { mutableStateOf(false) }
     var showWhatsAppPreview by remember { mutableStateOf(false) }
+    var showAttendanceConfirmDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -151,6 +154,9 @@ fun ParticipantDetailScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Animated Go Back Button
+            AnimatedGoBackButton(onClick = onBack)
+
             // Identity + QR Header Card
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -321,13 +327,11 @@ fun ParticipantDetailScreen(
                             }
                         }
                     } else {
-                        Button(
-                            onClick = onMarkCampAttendance,
+                        SwipeToConfirmSlider(
+                            label = "Swipe to Confirm Attendance →",
                             enabled = !isBusy,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(strings.markCampAttendance, fontWeight = FontWeight.Bold)
-                        }
+                            onSwipedToEnd = { showAttendanceConfirmDialog = true }
+                        )
                     }
                 }
             }
@@ -463,6 +467,30 @@ fun ParticipantDetailScreen(
                 }
             }
         }
+    }
+
+    // Camp Attendance Confirmation Modal
+    if (showAttendanceConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showAttendanceConfirmDialog = false },
+            title = { Text("Confirm Camp Attendance") },
+            text = {
+                Text("Mark ${reg.fullName} (${reg.registrationId}) as checked in to the medical camp?")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onMarkCampAttendance()
+                    showAttendanceConfirmDialog = false
+                }) {
+                    Text(strings.confirm)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAttendanceConfirmDialog = false }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
     }
 
     // Verified Blood Group Picker Dialog

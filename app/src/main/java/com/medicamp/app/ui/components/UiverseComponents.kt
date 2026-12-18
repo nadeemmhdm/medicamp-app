@@ -39,6 +39,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Face3
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -55,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -65,6 +71,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -489,6 +496,230 @@ fun SwipeToConfirmSlider(
                 tint = Color.White,
                 modifier = Modifier.size(22.dp)
             )
+        }
+    }
+}
+
+/*
+ * From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/thin-duck-22
+ * MIT License, Copyright (c) vinodjangid07 (Vinod Jangid)
+ */
+@Composable
+fun UiverseLogoutButton(
+    onClick: () -> Unit,
+    label: String = "Logout",
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val width by animateDpAsState(
+        targetValue = if (expanded) 128.dp else 45.dp,
+        animationSpec = tween(durationMillis = 280),
+        label = "logoutBtnWidth"
+    )
+    val textAlpha by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = tween(durationMillis = 250),
+        label = "logoutTextAlpha"
+    )
+
+    Surface(
+        modifier = modifier
+            .width(width)
+            .height(45.dp)
+            .clip(RoundedCornerShape(40.dp))
+            .clickable {
+                if (!expanded) {
+                    expanded = true
+                    scope.launch {
+                        delay(280)
+                        onClick()
+                    }
+                }
+            },
+        color = Color(0xFFFF4141),
+        shape = RoundedCornerShape(40.dp),
+        shadowElevation = 6.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Logout,
+                contentDescription = label,
+                tint = Color.White,
+                modifier = Modifier.size(19.dp)
+            )
+            if (expanded || textAlpha > 0.05f) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = label,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    modifier = Modifier.alpha(textAlpha)
+                )
+            }
+        }
+    }
+}
+
+/*
+ * From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/heavy-bear-34
+ * MIT License, Copyright (c) andrew-demchenk0 (A), vinodjangid07 (Vinod Jangid)
+ */
+@Composable
+fun UiverseShareButton(
+    onClick: () -> Unit,
+    label: String = "Share",
+    modifier: Modifier = Modifier
+) {
+    var pressed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    BoxWithConstraints(
+        modifier = modifier
+            .width(126.dp)
+            .height(40.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFF209978))
+            .border(1.dp, Color(0xFF81ACA0), RoundedCornerShape(8.dp))
+            .clickable {
+                if (!pressed) {
+                    pressed = true
+                    scope.launch {
+                        delay(240)
+                        pressed = false
+                        onClick()
+                    }
+                }
+            }
+    ) {
+        val iconBoxWidth by animateDpAsState(
+            targetValue = if (pressed) maxWidth else 40.dp,
+            animationSpec = tween(durationMillis = 260),
+            label = "shareIconWidth"
+        )
+
+        Box(
+            modifier = Modifier
+                .width(84.dp)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                color = Color.White,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+                maxLines = 1
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .width(iconBoxWidth)
+                .fillMaxHeight()
+                .background(Color(0xFF17795E)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Share,
+                contentDescription = label,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+/*
+ * From Uiverse.io by adamgiebl - https://uiverse.io/adamgiebl/strong-zebra-87
+ * MIT License, Copyright (c) adamgiebl (Adam Giebl)
+ */
+@Composable
+fun NeumorphicParticipantCard(
+    fullName: String,
+    registrationId: String,
+    gender: String,
+    subtitle: String,
+    statusText: String,
+    statusColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val (avatarIcon, avatarBg, avatarTint) = when (gender.lowercase()) {
+        "female" -> Triple(Icons.Default.Face3, Color(0xFFFCE7F3), Color(0xFFBE185D))
+        "male" -> Triple(Icons.Default.Face, Color(0xFFDBEAFE), Color(0xFF1D4ED8))
+        else -> Triple(Icons.Default.Person, Color(0xFFE0E7FF), Color(0xFF4338CA))
+    }
+
+    val cardBg = MaterialTheme.colorScheme.surface
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(26.dp),
+                ambientColor = Color.Black.copy(alpha = 0.14f),
+                spotColor = Color.Black.copy(alpha = 0.14f)
+            )
+            .clip(RoundedCornerShape(26.dp))
+            .background(cardBg)
+            .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(26.dp))
+            .clickable(onClick = onClick)
+            .padding(14.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(50.dp)
+                    .clip(CircleShape)
+                    .background(avatarBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = avatarIcon,
+                    contentDescription = gender,
+                    tint = avatarTint,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = fullName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = registrationId,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            StatusPill(text = statusText, color = statusColor)
         }
     }
 }

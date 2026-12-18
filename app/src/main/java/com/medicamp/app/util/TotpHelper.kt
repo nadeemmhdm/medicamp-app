@@ -48,7 +48,7 @@ object TotpHelper {
         secret: String,
         code: String,
         timeMillis: Long = System.currentTimeMillis(),
-        windowSteps: Int = 1
+        windowSteps: Int = 2
     ): Boolean {
         val normalized = code.trim()
         if (normalized.length != DIGITS || !normalized.all { it.isDigit() }) return false

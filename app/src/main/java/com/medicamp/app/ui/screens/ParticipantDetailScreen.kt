@@ -75,6 +75,7 @@ import com.medicamp.app.data.model.VALID_BLOOD_GROUPS
 import com.medicamp.app.ui.components.AnimatedGoBackButton
 import com.medicamp.app.ui.components.StatusPill
 import com.medicamp.app.ui.components.SwipeToConfirmSlider
+import com.medicamp.app.ui.components.UiverseShareButton
 import com.medicamp.app.ui.i18n.LocalAppStrings
 import com.medicamp.app.ui.theme.MedicalAmber
 import com.medicamp.app.ui.theme.MedicalBlue
@@ -255,14 +256,13 @@ fun ParticipantDetailScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text(strings.generatePng)
                             }
-                            OutlinedButton(onClick = {
-                                val pdf = PassExportManager.saveIdCardPdf(context, participant, settings, language)
-                                PassExportManager.shareFile(context, pdf, "application/pdf", "Share MEDICAMP Pass")
-                            }) {
-                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(strings.sharePass)
-                            }
+                            UiverseShareButton(
+                                label = strings.sharePass,
+                                onClick = {
+                                    val pdf = PassExportManager.saveIdCardPdf(context, participant, settings, language)
+                                    PassExportManager.shareFile(context, pdf, "application/pdf", "Share MEDICAMP Pass")
+                                }
+                            )
                             OutlinedButton(onClick = {
                                 val pdf = PassExportManager.saveIdCardPdf(context, participant, settings, language)
                                 PassExportManager.printPdf(context, pdf, "MEDICAMP-${reg.registrationId}")

@@ -40,7 +40,17 @@ class AuthRepository @Inject constructor(
         }
 
         var staffListener: ValueEventListener? = null
+        var totpListener: ValueEventListener? = null
         var staffUid: String? = null
+        var latestBaseStaff: StaffUser? = null
+        var latestTotp: Pair<Boolean, String?> = false to null
+
+        fun emitCombined() {
+            val base = latestBaseStaff ?: return
+            val enabled = latestTotp.first || base.totpEnabled
+            val secret = latestTotp.second ?: base.totpSecret
+            trySend(base.copy(totpEnabled = enabled, totpSecret = secret))
+        }
 
         val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
             val user = firebaseAuth.currentUser
@@ -49,8 +59,16 @@ class AuthRepository @Inject constructor(
                     database.getReference("staff").child(uid).removeEventListener(listener)
                 }
             }
+            totpListener?.let { listener ->
+                staffUid?.let { uid ->
+                    database.getReference("staffTotp").child(uid).removeEventListener(listener)
+                }
+            }
             staffListener = null
+            totpListener = null
             staffUid = null
+            latestBaseStaff = null
+            latestTotp = false to null
 
             if (user == null) {
                 trySend(null)
@@ -58,13 +76,27 @@ class AuthRepository @Inject constructor(
             }
 
             staffUid = user.uid
+            val totpRef = database.getReference("staffTotp").child(user.uid)
+            val tListener = object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val enabled = snapshot.child("totpEnabled").getValue(Boolean::class.java) ?: false
+                    val secret = snapshot.child("totpSecret").getValue(String::class.java)
+                    latestTotp = enabled to secret
+                    emitCombined()
+                }
+                override fun onCancelled(error: DatabaseError) {}
+            }
+            totpListener = tListener
+            totpRef.addValueEventListener(tListener)
+
             val ref = database.getReference("staff").child(user.uid)
             val listener = object : ValueEventListener {
                 override fun onDataChange(snapshot: DataSnapshot) {
                     if (snapshot.exists()) {
                         val parsed = parseStaffSnapshot(user.uid, user.email.orEmpty(), snapshot)
                         if (parsed != null && parsed.active) {
-                            trySend(parsed)
+                            latestBaseStaff = parsed
+                            emitCombined()
                         } else {
                             auth.signOut()
                             trySend(null)
@@ -74,15 +106,14 @@ class AuthRepository @Inject constructor(
                         database.getReference("admins").child(user.uid).get()
                             .addOnSuccessListener { adminSnap ->
                                 if (adminSnap.exists() && adminSnap.getValue(Boolean::class.java) == true) {
-                                    trySend(
-                                        StaffUser(
-                                            uid = user.uid,
-                                            email = user.email.orEmpty(),
-                                            name = user.displayName ?: "Admin",
-                                            role = StaffRole.ADMIN,
-                                            active = true
-                                        )
+                                    latestBaseStaff = StaffUser(
+                                        uid = user.uid,
+                                        email = user.email.orEmpty(),
+                                        name = user.displayName ?: "Admin",
+                                        role = StaffRole.ADMIN,
+                                        active = true
                                     )
+                                    emitCombined()
                                 } else {
                                     auth.signOut()
                                     trySend(null)
@@ -110,6 +141,11 @@ class AuthRepository @Inject constructor(
                     database.getReference("staff").child(uid).removeEventListener(listener)
                 }
             }
+            totpListener?.let { listener ->
+                staffUid?.let { uid ->
+                    database.getReference("staffTotp").child(uid).removeEventListener(listener)
+                }
+            }
         }
     }
 
@@ -120,6 +156,10 @@ class AuthRepository @Inject constructor(
         return try {
             val res = auth.signInWithEmailAndPassword(email.trim(), password).await()
             val user = res.user ?: return AuthResult.Unauthorized
+            val totpSnap = database.getReference("staffTotp").child(user.uid).get().await()
+            val totpEnabled = totpSnap.child("totpEnabled").getValue(Boolean::class.java) ?: false
+            val totpSecret = totpSnap.child("totpSecret").getValue(String::class.java)
+
             val staffSnap = database.getReference("staff").child(user.uid).get().await()
             if (staffSnap.exists()) {
                 val staff = parseStaffSnapshot(user.uid, user.email.orEmpty(), staffSnap)
@@ -132,7 +172,12 @@ class AuthRepository @Inject constructor(
                         auth.signOut()
                         AuthResult.Disabled
                     }
-                    else -> AuthResult.Success(staff)
+                    else -> AuthResult.Success(
+                        staff.copy(
+                            totpEnabled = totpEnabled || staff.totpEnabled,
+                            totpSecret = totpSecret ?: staff.totpSecret
+                        )
+                    )
                 }
             } else {
                 val adminSnap = database.getReference("admins").child(user.uid).get().await()
@@ -143,7 +188,9 @@ class AuthRepository @Inject constructor(
                             email = user.email.orEmpty(),
                             name = user.displayName ?: "Admin",
                             role = StaffRole.ADMIN,
-                            active = true
+                            active = true,
+                            totpEnabled = totpEnabled,
+                            totpSecret = totpSecret
                         )
                     )
                 } else {
@@ -254,7 +301,7 @@ class AuthRepository @Inject constructor(
 
     suspend fun enableTotp(uid: String, secret: String): Result<Unit> = runCatching {
         val db = database ?: error("Firebase not configured")
-        db.getReference("staff").child(uid).updateChildren(
+        db.getReference("staffTotp").child(uid).setValue(
             mapOf(
                 "totpEnabled" to true,
                 "totpSecret" to secret,
@@ -265,7 +312,7 @@ class AuthRepository @Inject constructor(
 
     suspend fun disableTotp(uid: String): Result<Unit> = runCatching {
         val db = database ?: error("Firebase not configured")
-        db.getReference("staff").child(uid).updateChildren(
+        db.getReference("staffTotp").child(uid).setValue(
             mapOf(
                 "totpEnabled" to false,
                 "totpSecret" to null

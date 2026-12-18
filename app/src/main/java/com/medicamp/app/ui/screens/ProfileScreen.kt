@@ -68,7 +68,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.medicamp.app.data.model.StaffRole
 import com.medicamp.app.data.model.StaffUser
+import com.medicamp.app.ui.components.AnimatedGoBackButton
 import com.medicamp.app.ui.components.StatusPill
+import com.medicamp.app.ui.components.UiverseLogoutButton
 import com.medicamp.app.ui.theme.MedicalAmber
 import com.medicamp.app.ui.theme.MedicalBlue
 import com.medicamp.app.ui.theme.MedicalGreen
@@ -105,6 +107,12 @@ fun ProfileScreen(
     var deletePassword by remember { mutableStateOf("") }
 
     var remainingSec by remember { mutableIntStateOf(TotpHelper.remainingSeconds()) }
+    LaunchedEffect(staff.totpEnabled) {
+        if (staff.totpEnabled) {
+            showSetup2fa = false
+            totpCodeInput = ""
+        }
+    }
     LaunchedEffect(showSetup2fa) {
         while (showSetup2fa) {
             remainingSec = TotpHelper.remainingSeconds()
@@ -134,6 +142,10 @@ fun ProfileScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (onBack != null) {
+                AnimatedGoBackButton(onClick = onBack)
+            }
+
             // Identity Card
             Card(
                 shape = RoundedCornerShape(20.dp),
@@ -294,7 +306,6 @@ fun ProfileScreen(
                                     Button(
                                         onClick = {
                                             onEnableTotp(pendingSecret, totpCodeInput)
-                                            showSetup2fa = false
                                         },
                                         enabled = !isBusy && totpCodeInput.length == 6,
                                         modifier = Modifier.weight(1f)
@@ -362,13 +373,13 @@ fun ProfileScreen(
             // Danger Zone: Delete Account & Sign Out
             Card(shape = RoundedCornerShape(20.dp)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = onSignOut,
-                        modifier = Modifier.fillMaxWidth()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Sign Out")
+                        Text("Sign Out of Session", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        UiverseLogoutButton(onClick = onSignOut)
                     }
                     HorizontalDivider()
                     Button(

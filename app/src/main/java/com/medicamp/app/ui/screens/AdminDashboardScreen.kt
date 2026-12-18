@@ -76,9 +76,9 @@ import com.medicamp.app.data.model.VALID_BLOOD_GROUPS
 import com.medicamp.app.ui.components.DatabaseStatusCard
 import com.medicamp.app.ui.components.MedicampBottomNavBar
 import com.medicamp.app.ui.components.NavTabItem
+import com.medicamp.app.ui.components.NeumorphicParticipantCard
 import com.medicamp.app.ui.components.OfflineStatusBanner
 import com.medicamp.app.ui.components.StatCard
-import com.medicamp.app.ui.components.StatusPill
 import com.medicamp.app.ui.i18n.LocalAppStrings
 import com.medicamp.app.ui.theme.MedicalAmber
 import com.medicamp.app.ui.theme.MedicalBlue
@@ -473,36 +473,15 @@ private fun AdminParticipantsTab(
             ) {
                 items(items, key = { it.registration.regKey }) { item ->
                     val reg = item.registration
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpen(item) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(reg.fullName, fontWeight = FontWeight.Bold)
-                                Text(
-                                    "${reg.registrationId} · ${reg.mobile} · ${reg.age}y",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                                Text(
-                                    "BG: ${item.attendance.verifiedBloodGroup ?: reg.bloodGroup} · ${reg.selectedDepartmentNamesEn.joinToString(", ")}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            StatusPill(
-                                text = if (item.isCampAttended) "ATTENDED" else "PENDING",
-                                color = if (item.isCampAttended) MedicalGreen else MedicalAmber
-                            )
-                        }
-                    }
+                    NeumorphicParticipantCard(
+                        fullName = reg.fullName,
+                        registrationId = reg.registrationId,
+                        gender = reg.gender,
+                        subtitle = "${reg.mobile} · ${reg.age}y · BG: ${item.attendance.verifiedBloodGroup ?: reg.bloodGroup}",
+                        statusText = if (item.isCampAttended) "ATTENDED" else "PENDING",
+                        statusColor = if (item.isCampAttended) MedicalGreen else MedicalAmber,
+                        onClick = { onOpen(item) }
+                    )
                 }
                 if (items.size < totalCount) {
                     item {
@@ -588,33 +567,19 @@ private fun AdminBloodDonorsTab(
                 emptyMessage = "No willing blood donors found."
             )
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(filtered, key = { it.registration.regKey }) { item ->
                     val reg = item.registration
                     val att = item.attendance
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth().clickable { onOpen(item) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(reg.fullName, fontWeight = FontWeight.Bold)
-                                Text("${reg.registrationId} · ${reg.mobile}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                                Text(
-                                    "Reg BG: ${reg.bloodGroup} | Verified: ${att.verifiedBloodGroup ?: "Pending"}",
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                            StatusPill(
-                                text = if (att.bloodTestCompleted) "TESTED" else "NOT TESTED",
-                                color = if (att.bloodTestCompleted) MedicalGreen else MedicalAmber
-                            )
-                        }
-                    }
+                    NeumorphicParticipantCard(
+                        fullName = reg.fullName,
+                        registrationId = reg.registrationId,
+                        gender = reg.gender,
+                        subtitle = "${reg.mobile} · Reg: ${reg.bloodGroup} | Verified: ${att.verifiedBloodGroup ?: "Pending"}",
+                        statusText = if (att.bloodTestCompleted) "TESTED" else "NOT TESTED",
+                        statusColor = if (att.bloodTestCompleted) MedicalGreen else MedicalAmber,
+                        onClick = { onOpen(item) }
+                    )
                 }
             }
         }

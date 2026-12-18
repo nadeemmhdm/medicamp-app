@@ -56,8 +56,8 @@ import com.medicamp.app.data.model.StaffUser
 import com.medicamp.app.ui.components.DatabaseStatusCard
 import com.medicamp.app.ui.components.MedicampBottomNavBar
 import com.medicamp.app.ui.components.NavTabItem
+import com.medicamp.app.ui.components.NeumorphicParticipantCard
 import com.medicamp.app.ui.components.OfflineStatusBanner
-import com.medicamp.app.ui.components.StatusPill
 import com.medicamp.app.ui.i18n.LocalAppStrings
 import com.medicamp.app.ui.theme.MedicalAmber
 import com.medicamp.app.ui.theme.MedicalBlue
@@ -263,50 +263,23 @@ private fun VolunteerListTab(
         items(items, key = { it.registration.regKey }) { item ->
             val reg = item.registration
             val att = item.attendance
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpen(item) }
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(reg.fullName, fontWeight = FontWeight.Bold)
-                        Text(
-                            "${reg.registrationId} · ${reg.mobile}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace
-                        )
-                        Text(
-                            reg.selectedDepartmentNamesEn.joinToString(" · "),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    when {
-                        showBloodStatus -> StatusPill(
-                            text = if (att.bloodTestCompleted) att.verifiedBloodGroup ?: "TESTED" else "PENDING",
-                            color = if (att.bloodTestCompleted) MedicalGreen else MedicalAmber
-                        )
-                        showDoctorStatus -> StatusPill(
-                            text = "${att.completedDoctorVisitCount}/${reg.selectedDepartments.size.coerceAtMost(2)} VISITS",
-                            color = if (att.completedDoctorVisitCount >= reg.selectedDepartments.size.coerceAtMost(2)) {
-                                MedicalGreen
-                            } else {
-                                MedicalBlue
-                            }
-                        )
-                        else -> StatusPill(
-                            text = if (item.isCampAttended) "ATTENDED" else "REGISTERED",
-                            color = if (item.isCampAttended) MedicalGreen else MedicalAmber
-                        )
-                    }
-                }
+            val (statusText, statusColor) = when {
+                showBloodStatus -> (if (att.bloodTestCompleted) att.verifiedBloodGroup ?: "TESTED" else "PENDING") to
+                    (if (att.bloodTestCompleted) MedicalGreen else MedicalAmber)
+                showDoctorStatus -> ("${att.completedDoctorVisitCount}/${reg.selectedDepartments.size.coerceAtMost(2)} VISITS") to
+                    (if (att.completedDoctorVisitCount >= reg.selectedDepartments.size.coerceAtMost(2)) MedicalGreen else MedicalBlue)
+                else -> (if (item.isCampAttended) "ATTENDED" else "REGISTERED") to
+                    (if (item.isCampAttended) MedicalGreen else MedicalAmber)
             }
+            NeumorphicParticipantCard(
+                fullName = reg.fullName,
+                registrationId = reg.registrationId,
+                gender = reg.gender,
+                subtitle = "${reg.mobile} · ${reg.selectedDepartmentNamesEn.joinToString(" · ")}",
+                statusText = statusText,
+                statusColor = statusColor,
+                onClick = { onOpen(item) }
+            )
         }
     }
 }

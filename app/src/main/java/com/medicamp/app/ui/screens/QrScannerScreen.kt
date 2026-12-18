@@ -313,7 +313,7 @@ fun QrScannerScreen(
             OutlinedTextField(
                 value = manualInput,
                 onValueChange = { manualInput = it },
-                label = { Text("Registration ID or QR Token") },
+                label = { Text("Enter MC-... or MCQR-...", maxLines = 1) },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
@@ -322,9 +322,10 @@ fun QrScannerScreen(
                     lastScannedRaw = null
                     processScannedCode(manualInput)
                 },
-                enabled = manualInput.isNotBlank()
+                enabled = manualInput.isNotBlank(),
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Verify", fontWeight = FontWeight.SemiBold)
+                Text("Verify", fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
     }

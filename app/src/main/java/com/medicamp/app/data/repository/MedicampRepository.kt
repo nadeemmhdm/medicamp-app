@@ -20,9 +20,15 @@ import com.medicamp.app.data.model.StaffUser
 import com.medicamp.app.data.model.VALID_BLOOD_GROUPS
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Calendar
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -33,23 +39,43 @@ class MedicampRepository @Inject constructor(
     private val database: FirebaseDatabase?
 ) {
 
+    private val _databaseError = MutableStateFlow<String?>(null)
+    val databaseError: StateFlow<String?> = _databaseError.asStateFlow()
+
+    private val _isLoadingRegistrations = MutableStateFlow(true)
+    val isLoadingRegistrations: StateFlow<Boolean> = _isLoadingRegistrations.asStateFlow()
+
+    fun clearDatabaseError() {
+        _databaseError.value = null
+    }
+
     fun observeRegistrations(): Flow<List<RegistrationRecord>> = callbackFlow {
         if (database == null) {
+            _isLoadingRegistrations.value = false
+            _databaseError.value = "Firebase Realtime Database is not configured."
             trySend(emptyList())
             awaitClose { }
             return@callbackFlow
         }
+        _isLoadingRegistrations.value = true
         val ref = database.getReference("registrations")
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
+                _databaseError.value = null
+                _isLoadingRegistrations.value = false
                 val list = snapshot.children.mapNotNull { child ->
-                    parseRegistration(child.key.orEmpty(), child)
+                    try {
+                        parseRegistration(child.key.orEmpty(), child)
+                    } catch (_: Exception) {
+                        null
+                    }
                 }.sortedByDescending { it.createdAt }
                 trySend(list)
             }
 
             override fun onCancelled(error: DatabaseError) {
-                // Keep previous state or emit empty on permission revocation
+                _isLoadingRegistrations.value = false
+                _databaseError.value = "Database error (${error.code}): ${error.message}"
             }
         }
         ref.addValueEventListener(listener)
@@ -565,32 +591,190 @@ class MedicampRepository @Inject constructor(
         })
     }
 
+    suspend fun submitWalkInRegistration(
+        fullName: String,
+        age: Int,
+        gender: String,
+        mobile: String,
+        place: String,
+        email: String?,
+        emergencyContact: String?,
+        bloodGroup: String,
+        bloodDonationWillingness: String,
+        hasMedicalConditions: Boolean,
+        medicalConditions: List<String>,
+        medicalNotes: String?,
+        selectedDepartments: List<DepartmentConfig>,
+        languageCode: String,
+        campEdition: String = "MEDICAMP-2026"
+    ): Result<RegistrationRecord> = runCatching {
+        val db = database ?: error("Firebase not configured")
+        val normalizedMobile = mobile.filter { it.isDigit() }.let {
+            when {
+                it.length == 12 && it.startsWith("91") -> it.drop(2)
+                it.length == 11 && it.startsWith("0") -> it.drop(1)
+                else -> it
+            }
+        }
+        require(Regex("^[6-9][0-9]{9}$").matches(normalizedMobile)) {
+            "Enter a valid 10-digit Indian mobile number starting with 6–9."
+        }
+        require(fullName.trim().length >= 2) { "Full name must be at least 2 characters." }
+        require(age in 1..120) { "Age must be between 1 and 120." }
+        require(place.trim().length >= 2) { "Place / Ward must be at least 2 characters." }
+        require(selectedDepartments.size in 1..2) { "Select 1 or 2 active departments." }
+
+        val dedupeInput = "${campEdition.trim().uppercase()}|$normalizedMobile|${
+            fullName.trim().lowercase().replace(Regex("\\s+"), " ")
+        }"
+        val digest = MessageDigest.getInstance("SHA-256").digest(dedupeInput.toByteArray(Charsets.UTF_8))
+        val dedupeKey = digest.joinToString("") { "%02x".format(it) }
+
+        var seq = (System.currentTimeMillis() % 90000L + 10000L).toInt()
+        try {
+            val counterRef = db.getReference("counters/registrationSeq")
+            runRtdbTransaction(counterRef) { current ->
+                val cur = (current.value as? Number)?.toInt() ?: 0
+                val next = if (cur > 0) cur + 1 else 1
+                current.value = next
+                seq = next
+                Transaction.success(current)
+            }
+        } catch (_: Exception) {
+            // Fallback sequence already computed
+        }
+
+        val year = Calendar.getInstance().get(Calendar.YEAR)
+        val registrationId = "MC-$year-${seq.toString().padStart(5, '0')}"
+
+        val randomBytes = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val qrToken = "MCQR-" + randomBytes.joinToString("") { "%02X".format(it) }
+
+        val regRef = db.getReference("registrations").push()
+        val regKey = regRef.key ?: error("Could not allocate registration key")
+        val now = System.currentTimeMillis()
+
+        val deptIds = selectedDepartments.map { it.id }
+        val deptEn = selectedDepartments.map { it.nameEn }
+        val deptMl = selectedDepartments.map { it.nameMl }
+
+        val regPayload = mutableMapOf<String, Any?>(
+            "registrationId" to registrationId,
+            "qrToken" to qrToken,
+            "fullName" to fullName.trim(),
+            "age" to age,
+            "gender" to gender,
+            "mobile" to normalizedMobile,
+            "place" to place.trim(),
+            "hasMedicalConditions" to hasMedicalConditions,
+            "medicalConditions" to if (hasMedicalConditions) medicalConditions else emptyList<String>(),
+            "selectedDepartments" to deptIds,
+            "selectedDepartmentNamesEn" to deptEn,
+            "selectedDepartmentNamesMl" to deptMl,
+            "bloodDonationWillingness" to bloodDonationWillingness,
+            "bloodGroup" to bloodGroup,
+            "privacyConsent" to true,
+            "status" to "registered",
+            "language" to languageCode,
+            "campEdition" to campEdition,
+            "createdAt" to now
+        )
+        if (!email.isNullOrBlank()) regPayload["email"] = email.trim()
+        if (!emergencyContact.isNullOrBlank()) regPayload["emergencyContact"] = emergencyContact.trim()
+        if (hasMedicalConditions && !medicalNotes.isNullOrBlank()) regPayload["medicalNotes"] = medicalNotes.trim()
+
+        val updates = mapOf<String, Any?>(
+            "registrations/$regKey" to regPayload,
+            "registrationLocks/$dedupeKey" to mapOf(
+                "registrationId" to registrationId,
+                "createdAt" to now
+            ),
+            "qrIndex/$qrToken" to mapOf(
+                "registrationId" to registrationId,
+                "regKey" to regKey,
+                "status" to "registered",
+                "createdAt" to now
+            )
+        )
+        db.reference.updateChildren(updates).await()
+
+        RegistrationRecord(
+            regKey = regKey,
+            registrationId = registrationId,
+            qrToken = qrToken,
+            fullName = fullName.trim(),
+            age = age,
+            gender = gender,
+            mobile = normalizedMobile,
+            email = email?.trim()?.ifBlank { null },
+            place = place.trim(),
+            emergencyContact = emergencyContact?.trim()?.ifBlank { null },
+            hasMedicalConditions = hasMedicalConditions,
+            medicalConditions = if (hasMedicalConditions) medicalConditions else emptyList(),
+            medicalNotes = if (hasMedicalConditions) medicalNotes?.trim()?.ifBlank { null } else null,
+            selectedDepartments = deptIds,
+            selectedDepartmentNamesEn = deptEn,
+            selectedDepartmentNamesMl = deptMl,
+            bloodDonationWillingness = bloodDonationWillingness,
+            bloodGroup = bloodGroup,
+            privacyConsent = true,
+            status = "registered",
+            language = languageCode,
+            campEdition = campEdition,
+            createdAt = now
+        )
+    }
+
+    private fun DataSnapshot.safeString(fallback: String = ""): String =
+        (value as? String) ?: value?.toString() ?: fallback
+
+    private fun DataSnapshot.safeInt(fallback: Int = 0): Int = when (val v = value) {
+        is Number -> v.toInt()
+        is String -> v.toIntOrNull() ?: fallback
+        else -> fallback
+    }
+
+    private fun DataSnapshot.safeLong(fallback: Long = 0L): Long = when (val v = value) {
+        is Number -> v.toLong()
+        is String -> v.toLongOrNull() ?: fallback
+        else -> fallback
+    }
+
+    private fun DataSnapshot.safeBoolean(fallback: Boolean = false): Boolean = when (val v = value) {
+        is Boolean -> v
+        is String -> v.equals("true", ignoreCase = true)
+        else -> fallback
+    }
+
+    private fun DataSnapshot.safeStringList(): List<String> =
+        children.mapNotNull { it.value?.toString() }
+
     private fun parseRegistration(regKey: String, snap: DataSnapshot): RegistrationRecord? {
-        val registrationId = snap.child("registrationId").getValue(String::class.java) ?: return null
+        val registrationId = snap.child("registrationId").value?.toString() ?: return null
         return RegistrationRecord(
             regKey = regKey,
             registrationId = registrationId,
-            qrToken = snap.child("qrToken").getValue(String::class.java) ?: "",
-            fullName = snap.child("fullName").getValue(String::class.java) ?: "",
-            age = snap.child("age").getValue(Int::class.java) ?: 0,
-            gender = snap.child("gender").getValue(String::class.java) ?: "prefer_not_to_say",
-            mobile = snap.child("mobile").getValue(String::class.java) ?: "",
-            email = snap.child("email").getValue(String::class.java),
-            place = snap.child("place").getValue(String::class.java) ?: "",
-            emergencyContact = snap.child("emergencyContact").getValue(String::class.java),
-            hasMedicalConditions = snap.child("hasMedicalConditions").getValue(Boolean::class.java) ?: false,
-            medicalConditions = snap.child("medicalConditions").children.mapNotNull { it.getValue(String::class.java) },
-            medicalNotes = snap.child("medicalNotes").getValue(String::class.java),
-            selectedDepartments = snap.child("selectedDepartments").children.mapNotNull { it.getValue(String::class.java) },
-            selectedDepartmentNamesEn = snap.child("selectedDepartmentNamesEn").children.mapNotNull { it.getValue(String::class.java) },
-            selectedDepartmentNamesMl = snap.child("selectedDepartmentNamesMl").children.mapNotNull { it.getValue(String::class.java) },
-            bloodDonationWillingness = snap.child("bloodDonationWillingness").getValue(String::class.java) ?: "no",
-            bloodGroup = snap.child("bloodGroup").getValue(String::class.java) ?: "unknown",
-            privacyConsent = snap.child("privacyConsent").getValue(Boolean::class.java) ?: true,
-            status = snap.child("status").getValue(String::class.java) ?: "registered",
-            language = snap.child("language").getValue(String::class.java) ?: "en",
-            campEdition = snap.child("campEdition").getValue(String::class.java) ?: "MEDICAMP-2026",
-            createdAt = snap.child("createdAt").getValue(Long::class.java) ?: 0L
+            qrToken = snap.child("qrToken").safeString(),
+            fullName = snap.child("fullName").safeString(),
+            age = snap.child("age").safeInt(),
+            gender = snap.child("gender").safeString("prefer_not_to_say"),
+            mobile = snap.child("mobile").safeString(),
+            email = snap.child("email").value?.toString(),
+            place = snap.child("place").safeString(),
+            emergencyContact = snap.child("emergencyContact").value?.toString(),
+            hasMedicalConditions = snap.child("hasMedicalConditions").safeBoolean(false),
+            medicalConditions = snap.child("medicalConditions").safeStringList(),
+            medicalNotes = snap.child("medicalNotes").value?.toString(),
+            selectedDepartments = snap.child("selectedDepartments").safeStringList(),
+            selectedDepartmentNamesEn = snap.child("selectedDepartmentNamesEn").safeStringList(),
+            selectedDepartmentNamesMl = snap.child("selectedDepartmentNamesMl").safeStringList(),
+            bloodDonationWillingness = snap.child("bloodDonationWillingness").safeString("no"),
+            bloodGroup = snap.child("bloodGroup").safeString("unknown"),
+            privacyConsent = snap.child("privacyConsent").safeBoolean(true),
+            status = snap.child("status").safeString("registered"),
+            language = snap.child("language").safeString("en"),
+            campEdition = snap.child("campEdition").safeString("MEDICAMP-2026"),
+            createdAt = snap.child("createdAt").safeLong(0L)
         )
     }
 
@@ -600,23 +784,23 @@ class MedicampRepository @Inject constructor(
             val deptId = v.key ?: continue
             visits[deptId] = DoctorVisitRecord(
                 deptId = deptId,
-                visited = v.child("visited").getValue(Boolean::class.java) ?: false,
-                visitedAt = v.child("visitedAt").getValue(Long::class.java),
-                visitedBy = v.child("visitedBy").getValue(String::class.java)
+                visited = v.child("visited").safeBoolean(false),
+                visitedAt = v.child("visitedAt").value?.let { (it as? Number)?.toLong() },
+                visitedBy = v.child("visitedBy").value?.toString()
             )
         }
         return AttendanceRecord(
             regKey = regKey,
-            registrationId = snap.child("registrationId").getValue(String::class.java) ?: "",
-            campCheckedIn = snap.child("campCheckedIn").getValue(Boolean::class.java) ?: false,
-            campCheckedInAt = snap.child("campCheckedInAt").getValue(Long::class.java),
-            campCheckedInBy = snap.child("campCheckedInBy").getValue(String::class.java),
-            bloodTestCompleted = snap.child("bloodTestCompleted").getValue(Boolean::class.java) ?: false,
-            bloodTestAt = snap.child("bloodTestAt").getValue(Long::class.java),
-            bloodTestBy = snap.child("bloodTestBy").getValue(String::class.java),
-            verifiedBloodGroup = snap.child("verifiedBloodGroup").getValue(String::class.java),
-            verifiedBloodGroupAt = snap.child("verifiedBloodGroupAt").getValue(Long::class.java),
-            verifiedBloodGroupBy = snap.child("verifiedBloodGroupBy").getValue(String::class.java),
+            registrationId = snap.child("registrationId").safeString(),
+            campCheckedIn = snap.child("campCheckedIn").safeBoolean(false),
+            campCheckedInAt = snap.child("campCheckedInAt").value?.let { (it as? Number)?.toLong() },
+            campCheckedInBy = snap.child("campCheckedInBy").value?.toString(),
+            bloodTestCompleted = snap.child("bloodTestCompleted").safeBoolean(false),
+            bloodTestAt = snap.child("bloodTestAt").value?.let { (it as? Number)?.toLong() },
+            bloodTestBy = snap.child("bloodTestBy").value?.toString(),
+            verifiedBloodGroup = snap.child("verifiedBloodGroup").value?.toString(),
+            verifiedBloodGroupAt = snap.child("verifiedBloodGroupAt").value?.let { (it as? Number)?.toLong() },
+            verifiedBloodGroupBy = snap.child("verifiedBloodGroupBy").value?.toString(),
             doctorVisits = visits
         )
     }

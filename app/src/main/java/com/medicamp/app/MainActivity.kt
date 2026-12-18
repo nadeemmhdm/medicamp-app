@@ -29,6 +29,7 @@ import com.medicamp.app.ui.i18n.stringsFor
 import com.medicamp.app.ui.screens.AdminDashboardScreen
 import com.medicamp.app.ui.screens.LoginScreen
 import com.medicamp.app.ui.screens.ParticipantDetailScreen
+import com.medicamp.app.ui.screens.ProfileScreen
 import com.medicamp.app.ui.screens.QrScannerScreen
 import com.medicamp.app.ui.screens.VolunteerDashboardScreen
 import com.medicamp.app.ui.theme.MedicampTheme
@@ -53,10 +54,13 @@ fun MedicampRoot(
     medicampViewModel: MedicampViewModel = hiltViewModel()
 ) {
     val staff by mainViewModel.currentStaff.collectAsStateWithLifecycle()
+    val totpVerifiedUid by mainViewModel.totpVerifiedUid.collectAsStateWithLifecycle()
     val isOnline by mainViewModel.isOnline.collectAsStateWithLifecycle()
     val language by mainViewModel.language.collectAsStateWithLifecycle()
     val darkMode by mainViewModel.darkMode.collectAsStateWithLifecycle()
     val loginState by mainViewModel.loginState.collectAsStateWithLifecycle()
+    val profileMessage by mainViewModel.profileMessage.collectAsStateWithLifecycle()
+    val profileBusy by mainViewModel.profileBusy.collectAsStateWithLifecycle()
 
     val participants by medicampViewModel.participants.collectAsStateWithLifecycle()
     val filteredParticipants by medicampViewModel.filteredParticipants.collectAsStateWithLifecycle()
@@ -68,6 +72,8 @@ fun MedicampRoot(
     val recentScans by medicampViewModel.recentScans.collectAsStateWithLifecycle()
     val actionMessage by medicampViewModel.actionMessage.collectAsStateWithLifecycle()
     val isBusy by medicampViewModel.isBusy.collectAsStateWithLifecycle()
+    val isLoading by medicampViewModel.isLoadingRegistrations.collectAsStateWithLifecycle()
+    val databaseError by medicampViewModel.databaseError.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val navController = rememberNavController()
@@ -79,27 +85,33 @@ fun MedicampRoot(
         }
     }
 
-    LaunchedEffect(staff) {
+    LaunchedEffect(staff, totpVerifiedUid) {
         val currentRoute = navController.currentDestination?.route
-        when (staff?.role) {
-            StaffRole.ADMIN -> {
+        val currentStaff = staff
+        val needsTotp = currentStaff != null &&
+            currentStaff.totpEnabled &&
+            !currentStaff.totpSecret.isNullOrBlank() &&
+            totpVerifiedUid != currentStaff.uid
+
+        when {
+            currentStaff == null || needsTotp -> {
+                if (currentRoute != "login") {
+                    navController.navigate("login") {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            }
+            currentStaff.role == StaffRole.ADMIN -> {
                 if (currentRoute == "login" || currentRoute == null) {
                     navController.navigate("admin") {
                         popUpTo("login") { inclusive = true }
                     }
                 }
             }
-            StaffRole.VOLUNTEER -> {
+            currentStaff.role == StaffRole.VOLUNTEER -> {
                 if (currentRoute == "login" || currentRoute == null) {
                     navController.navigate("volunteer") {
                         popUpTo("login") { inclusive = true }
-                    }
-                }
-            }
-            null -> {
-                if (currentRoute != "login") {
-                    navController.navigate("login") {
-                        popUpTo(0) { inclusive = true }
                     }
                 }
             }
@@ -126,8 +138,26 @@ fun MedicampRoot(
                                 language = language,
                                 onToggleLanguage = mainViewModel::toggleLanguage,
                                 onSignIn = mainViewModel::signIn,
+                                onVerifyTotp = mainViewModel::verifyLoginTotp,
+                                onCancelTotp = mainViewModel::signOut,
                                 onForgotPassword = mainViewModel::sendPasswordReset,
                                 onClearMessage = mainViewModel::clearLoginMessage
+                            )
+                        }
+
+                        composable("profile") {
+                            val currentStaff = staff ?: return@composable
+                            ProfileScreen(
+                                staff = currentStaff,
+                                isBusy = profileBusy,
+                                statusMessage = profileMessage,
+                                onBack = { navController.popBackStack() },
+                                onChangePassword = mainViewModel::changePassword,
+                                onDeleteAccount = mainViewModel::deleteAccount,
+                                onEnableTotp = mainViewModel::enableTotp,
+                                onDisableTotp = mainViewModel::disableTotp,
+                                onSignOut = mainViewModel::signOut,
+                                onClearMessage = mainViewModel::clearProfileMessage
                             )
                         }
 
@@ -143,10 +173,13 @@ fun MedicampRoot(
                                 settings = settings,
                                 staffList = staffList,
                                 isOnline = isOnline,
+                                isLoading = isLoading,
+                                databaseError = databaseError,
                                 isBusy = isBusy,
                                 language = language,
                                 onToggleLanguage = mainViewModel::toggleLanguage,
                                 onToggleDarkMode = mainViewModel::toggleDarkMode,
+                                onOpenProfile = { navController.navigate("profile") },
                                 onSignOut = mainViewModel::signOut,
                                 onUpdateFilter = medicampViewModel::updateFilter,
                                 onLoadMore = medicampViewModel::loadMore,
@@ -162,6 +195,15 @@ fun MedicampRoot(
                                 },
                                 onToggleStaff = { member ->
                                     medicampViewModel.updateStaffStatus(member.uid, !member.active, member.role)
+                                },
+                                onSubmitWalkIn = { fullName, age, gender, mobile, place, email, emergency, bg, donor, hasCond, conds, notes, depts, onSuccess ->
+                                    medicampViewModel.submitWalkInRegistration(
+                                        fullName, age, gender, mobile, place, email, emergency, bg, donor,
+                                        hasCond, conds, notes, depts, language.code, onSuccess
+                                    )
+                                },
+                                onOpenCreatedRecord = { rec ->
+                                    navController.navigate("participant/${rec.regKey}")
                                 }
                             )
                         }
@@ -172,14 +214,28 @@ fun MedicampRoot(
                                 staff = currentStaff,
                                 participants = participants,
                                 recentScans = recentScans,
+                                settings = settings,
                                 isOnline = isOnline,
+                                isLoading = isLoading,
+                                databaseError = databaseError,
+                                isBusy = isBusy,
                                 language = language,
                                 onToggleLanguage = mainViewModel::toggleLanguage,
                                 onToggleDarkMode = mainViewModel::toggleDarkMode,
+                                onOpenProfile = { navController.navigate("profile") },
                                 onSignOut = mainViewModel::signOut,
                                 lookupParticipant = medicampViewModel::findParticipantByQrOrId,
                                 onOpenParticipant = { item ->
                                     navController.navigate("participant/${item.registration.regKey}")
+                                },
+                                onSubmitWalkIn = { fullName, age, gender, mobile, place, email, emergency, bg, donor, hasCond, conds, notes, depts, onSuccess ->
+                                    medicampViewModel.submitWalkInRegistration(
+                                        fullName, age, gender, mobile, place, email, emergency, bg, donor,
+                                        hasCond, conds, notes, depts, language.code, onSuccess
+                                    )
+                                },
+                                onOpenCreatedRecord = { rec ->
+                                    navController.navigate("participant/${rec.regKey}")
                                 }
                             )
                         }

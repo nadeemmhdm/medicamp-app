@@ -47,6 +47,9 @@ class MedicampViewModel @Inject constructor(
     private val authRepository: AuthRepository
 ) : ViewModel() {
 
+    val databaseError: StateFlow<String?> = repository.databaseError
+    val isLoadingRegistrations: StateFlow<Boolean> = repository.isLoadingRegistrations
+
     val participants: StateFlow<List<ParticipantWithAttendance>> = combine(
         repository.observeRegistrations(),
         repository.observeAttendance()
@@ -336,6 +339,50 @@ class MedicampViewModel @Inject constructor(
     fun logMessage(entry: MessageLogEntry) {
         viewModelScope.launch {
             repository.logMessage(entry)
+        }
+    }
+
+    fun submitWalkInRegistration(
+        fullName: String,
+        age: Int,
+        gender: String,
+        mobile: String,
+        place: String,
+        email: String?,
+        emergencyContact: String?,
+        bloodGroup: String,
+        bloodDonationWillingness: String,
+        hasMedicalConditions: Boolean,
+        medicalConditions: List<String>,
+        medicalNotes: String?,
+        selectedDepartments: List<DepartmentConfig>,
+        languageCode: String,
+        onSuccess: (com.medicamp.app.data.model.RegistrationRecord) -> Unit
+    ) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            repository.submitWalkInRegistration(
+                fullName = fullName,
+                age = age,
+                gender = gender,
+                mobile = mobile,
+                place = place,
+                email = email,
+                emergencyContact = emergencyContact,
+                bloodGroup = bloodGroup,
+                bloodDonationWillingness = bloodDonationWillingness,
+                hasMedicalConditions = hasMedicalConditions,
+                medicalConditions = medicalConditions,
+                medicalNotes = medicalNotes,
+                selectedDepartments = selectedDepartments,
+                languageCode = languageCode
+            ).onSuccess { created ->
+                _actionMessage.value = "Registered ${created.registrationId}"
+                onSuccess(created)
+            }.onFailure {
+                _actionMessage.value = it.localizedMessage ?: "Registration failed"
+            }
+            _isBusy.value = false
         }
     }
 }

@@ -2,6 +2,7 @@ package com.medicamp.app.data.repository
 
 import android.content.Context
 import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
@@ -225,6 +226,53 @@ class AuthRepository @Inject constructor(
         }
     }
 
+    suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit> = runCatching {
+        val firebaseAuth = auth ?: error("Firebase not configured")
+        val user = firebaseAuth.currentUser ?: error("Not signed in")
+        val email = user.email ?: error("Account email unavailable")
+        val credential = EmailAuthProvider.getCredential(email, currentPassword)
+        user.reauthenticate(credential).await()
+        user.updatePassword(newPassword).await()
+    }
+
+    suspend fun deleteAccount(currentPassword: String): Result<Unit> = runCatching {
+        val firebaseAuth = auth ?: error("Firebase not configured")
+        val db = database ?: error("Firebase not configured")
+        val user = firebaseAuth.currentUser ?: error("Not signed in")
+        val email = user.email ?: error("Account email unavailable")
+        val uid = user.uid
+        val credential = EmailAuthProvider.getCredential(email, currentPassword)
+        user.reauthenticate(credential).await()
+        db.reference.updateChildren(
+            mapOf(
+                "staff/$uid" to null,
+                "admins/$uid" to null
+            )
+        ).await()
+        user.delete().await()
+    }
+
+    suspend fun enableTotp(uid: String, secret: String): Result<Unit> = runCatching {
+        val db = database ?: error("Firebase not configured")
+        db.getReference("staff").child(uid).updateChildren(
+            mapOf(
+                "totpEnabled" to true,
+                "totpSecret" to secret,
+                "totpEnrolledAt" to System.currentTimeMillis()
+            )
+        ).await()
+    }
+
+    suspend fun disableTotp(uid: String): Result<Unit> = runCatching {
+        val db = database ?: error("Firebase not configured")
+        db.getReference("staff").child(uid).updateChildren(
+            mapOf(
+                "totpEnabled" to false,
+                "totpSecret" to null
+            )
+        ).await()
+    }
+
     private fun parseStaffSnapshot(
         uid: String,
         fallbackEmail: String,
@@ -236,7 +284,9 @@ class AuthRepository @Inject constructor(
         val email = snap.child("email").getValue(String::class.java) ?: fallbackEmail
         val name = snap.child("name").getValue(String::class.java) ?: email.substringBefore("@")
         val canCorrect = snap.child("canCorrectAttendance").getValue(Boolean::class.java) ?: false
-        val createdAt = snap.child("createdAt").getValue(Long::class.java) ?: 0L
+        val totpEnabled = snap.child("totpEnabled").getValue(Boolean::class.java) ?: false
+        val totpSecret = snap.child("totpSecret").getValue(String::class.java)
+        val createdAt = (snap.child("createdAt").value as? Number)?.toLong() ?: 0L
         val createdBy = snap.child("createdBy").getValue(String::class.java) ?: ""
         return StaffUser(
             uid = uid,
@@ -245,6 +295,8 @@ class AuthRepository @Inject constructor(
             role = role,
             active = active,
             canCorrectAttendance = canCorrect,
+            totpEnabled = totpEnabled,
+            totpSecret = totpSecret,
             createdAt = createdAt,
             createdBy = createdBy
         )

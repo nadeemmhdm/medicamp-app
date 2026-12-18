@@ -97,6 +97,8 @@ data class StaffUser(
     val role: StaffRole = StaffRole.VOLUNTEER,
     val active: Boolean = true,
     val canCorrectAttendance: Boolean = false,
+    val totpEnabled: Boolean = false,
+    val totpSecret: String? = null,
     val createdAt: Long = 0L,
     val createdBy: String = ""
 )
@@ -185,3 +187,21 @@ enum class AppLanguage(val code: String, val displayName: String) {
 }
 
 val VALID_BLOOD_GROUPS = listOf("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
+val REGISTRATION_BLOOD_GROUPS = VALID_BLOOD_GROUPS + "unknown"
+
+data class MedicalConditionOption(
+    val key: String,
+    val labelEn: String,
+    val labelMl: String
+)
+
+val MEDICAL_CONDITION_OPTIONS = listOf(
+    MedicalConditionOption("diabetes", "Diabetes", "പ്രമേഹം (Diabetes)"),
+    MedicalConditionOption("hypertension", "High Blood Pressure", "ഉയർന്ന രക്തസമ്മർദ്ദം (BP)"),
+    MedicalConditionOption("asthma", "Asthma / Breathing Issues", "ആസ്ത്മ / ശ്വാസതടസ്സം"),
+    MedicalConditionOption("heart_disease", "Heart Condition", "ഹൃദയസംബന്ധമായ അസുഖം"),
+    MedicalConditionOption("thyroid", "Thyroid Disorder", "തൈറോയ്ഡ് പ്രശ്നം"),
+    MedicalConditionOption("kidney_care", "Kidney Condition", "വൃക്കരോഗം"),
+    MedicalConditionOption("allergies", "Drug / Food Allergies", "മരുന്ന് / ഭക്ഷണ അലർജി"),
+    MedicalConditionOption("on_medication", "Currently Taking Medication", "നിലവിൽ മരുന്നുകൾ കഴിക്കുന്നു")
+)

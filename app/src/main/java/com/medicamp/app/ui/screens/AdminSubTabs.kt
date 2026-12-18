@@ -104,31 +104,46 @@ fun AdminExportsTab(
             Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(title, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            val (headers, rows) = builder()
-                            val pdf = PassExportManager.saveReportPdf(context, prefix, title, headers, rows)
-                            PassExportManager.shareFile(context, pdf, "application/pdf", "Share $title (PDF)")
-                        }) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val (headers, rows) = builder()
+                                val pdf = PassExportManager.saveReportPdf(context, prefix, title, headers, rows)
+                                PassExportManager.shareFile(context, pdf, "application/pdf", "Share $title (PDF)")
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(Icons.Default.PictureAsPdf, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("PDF")
+                            Spacer(Modifier.width(4.dp))
+                            Text("PDF", maxLines = 1, softWrap = false)
                         }
-                        OutlinedButton(onClick = {
-                            val (headers, rows) = builder()
-                            val csv = PassExportManager.saveCsvFile(context, prefix, headers, rows, "csv")
-                            PassExportManager.shareFile(context, csv, "text/csv", "Share $title (CSV)")
-                        }) {
+                        OutlinedButton(
+                            onClick = {
+                                val (headers, rows) = builder()
+                                val csv = PassExportManager.saveCsvFile(context, prefix, headers, rows, "csv")
+                                PassExportManager.shareFile(context, csv, "text/csv", "Share $title (CSV)")
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(Icons.Default.Download, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("CSV")
+                            Spacer(Modifier.width(4.dp))
+                            Text("CSV", maxLines = 1, softWrap = false)
                         }
-                        OutlinedButton(onClick = {
-                            val (headers, rows) = builder()
-                            val xls = PassExportManager.saveCsvFile(context, prefix, headers, rows, "xls")
-                            PassExportManager.shareFile(context, xls, "application/vnd.ms-excel", "Share $title (Excel)")
-                        }) {
-                            Text("Excel")
+                        OutlinedButton(
+                            onClick = {
+                                val (headers, rows) = builder()
+                                val xls = PassExportManager.saveCsvFile(context, prefix, headers, rows, "xls")
+                                PassExportManager.shareFile(context, xls, "application/vnd.ms-excel", "Share $title (Excel)")
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Excel", maxLines = 1, softWrap = false)
                         }
                     }
                 }

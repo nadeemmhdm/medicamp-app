@@ -1,5 +1,6 @@
 package com.medicamp.app.ui.screens
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -11,12 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Bloodtype
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
@@ -25,8 +27,6 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Science
@@ -42,8 +42,6 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedButton
@@ -71,9 +69,13 @@ import com.medicamp.app.data.model.DashboardStats
 import com.medicamp.app.data.model.DepartmentConfig
 import com.medicamp.app.data.model.ExtraCampSettings
 import com.medicamp.app.data.model.ParticipantWithAttendance
+import com.medicamp.app.data.model.RegistrationRecord
 import com.medicamp.app.data.model.StaffRole
 import com.medicamp.app.data.model.StaffUser
 import com.medicamp.app.data.model.VALID_BLOOD_GROUPS
+import com.medicamp.app.ui.components.DatabaseStatusCard
+import com.medicamp.app.ui.components.MedicampBottomNavBar
+import com.medicamp.app.ui.components.NavTabItem
 import com.medicamp.app.ui.components.OfflineStatusBanner
 import com.medicamp.app.ui.components.StatCard
 import com.medicamp.app.ui.components.StatusPill
@@ -100,10 +102,13 @@ fun AdminDashboardScreen(
     settings: CampSettings,
     staffList: List<StaffUser>,
     isOnline: Boolean,
+    isLoading: Boolean,
+    databaseError: String?,
     isBusy: Boolean,
     language: AppLanguage,
     onToggleLanguage: () -> Unit,
     onToggleDarkMode: () -> Unit,
+    onOpenProfile: () -> Unit,
     onSignOut: () -> Unit,
     onUpdateFilter: ((RegistrationFilterState) -> RegistrationFilterState) -> Unit,
     onLoadMore: () -> Unit,
@@ -113,19 +118,23 @@ fun AdminDashboardScreen(
     onSaveDepartments: (List<DepartmentConfig>) -> Unit,
     onSaveExtra: (ExtraCampSettings) -> Unit,
     onCreateStaff: (String, String, String, StaffRole) -> Unit,
-    onToggleStaff: (StaffUser) -> Unit
+    onToggleStaff: (StaffUser) -> Unit,
+    onSubmitWalkIn: (
+        String, Int, String, String, String, String?, String?, String, String,
+        Boolean, List<String>, String?, List<DepartmentConfig>, (RegistrationRecord) -> Unit
+    ) -> Unit,
+    onOpenCreatedRecord: (RegistrationRecord) -> Unit
 ) {
     val strings = LocalAppStrings.current
     var selectedTab by remember { mutableIntStateOf(0) }
     val isTablet = LocalConfiguration.current.screenWidthDp >= 720
 
     val tabs = listOf(
-        strings.dashboard to Icons.Default.Dashboard,
-        strings.participants to Icons.Default.People,
-        strings.bloodDonors to Icons.Default.Bloodtype,
-        strings.exports to Icons.Default.Download,
-        strings.settings to Icons.Default.Settings,
-        strings.staffManagement to Icons.Default.ManageAccounts
+        NavTabItem("Home", Icons.Default.Dashboard),
+        NavTabItem("Patients", Icons.Default.People),
+        NavTabItem("Donors", Icons.Default.Bloodtype),
+        NavTabItem("Exports", Icons.Default.Download),
+        NavTabItem("Manage", Icons.Default.Settings)
     )
 
     Scaffold(
@@ -148,8 +157,11 @@ fun AdminDashboardScreen(
                     IconButton(onClick = onToggleDarkMode) {
                         Icon(Icons.Default.DarkMode, contentDescription = "Theme")
                     }
+                    IconButton(onClick = onOpenProfile) {
+                        Icon(Icons.Default.AccountCircle, contentDescription = "Profile & 2FA")
+                    }
                     IconButton(onClick = onSignOut) {
-                        Icon(Icons.Default.Logout, contentDescription = strings.logout)
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = strings.logout)
                     }
                 }
             )
@@ -164,16 +176,11 @@ fun AdminDashboardScreen(
         },
         bottomBar = {
             if (!isTablet) {
-                NavigationBar {
-                    tabs.forEachIndexed { index, (label, icon) ->
-                        NavigationBarItem(
-                            selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                            icon = { Icon(icon, contentDescription = label) },
-                            label = { Text(label, maxLines = 1) }
-                        )
-                    }
-                }
+                MedicampBottomNavBar(
+                    items = tabs,
+                    selectedIndex = selectedTab,
+                    onSelect = { selectedTab = it }
+                )
             }
         }
     ) { padding ->
@@ -184,12 +191,12 @@ fun AdminDashboardScreen(
         ) {
             if (isTablet) {
                 NavigationRail {
-                    tabs.forEachIndexed { index, (label, icon) ->
+                    tabs.forEachIndexed { index, item ->
                         NavigationRailItem(
                             selected = selectedTab == index,
                             onClick = { selectedTab = index },
-                            icon = { Icon(icon, contentDescription = label) },
-                            label = { Text(label) }
+                            icon = { Icon(item.icon, contentDescription = item.label) },
+                            label = { Text(item.label) }
                         )
                     }
                 }
@@ -198,39 +205,108 @@ fun AdminDashboardScreen(
             Column(modifier = Modifier.weight(1f).fillMaxSize()) {
                 OfflineStatusBanner(isOnline = isOnline)
 
-                when (selectedTab) {
-                    0 -> AdminOverviewTab(stats = stats, settings = settings, onNavigateTab = { selectedTab = it })
-                    1 -> AdminParticipantsTab(
-                        items = filteredParticipants,
-                        totalCount = allParticipants.size,
-                        filterState = filterState,
-                        settings = settings,
-                        onUpdateFilter = onUpdateFilter,
-                        onLoadMore = onLoadMore,
-                        onOpen = onOpenParticipant
-                    )
-                    2 -> AdminBloodDonorsTab(
-                        items = allParticipants.filter { it.registration.isBloodDonorWilling },
-                        settings = settings,
-                        onOpen = onOpenParticipant
-                    )
-                    3 -> AdminExportsTab(participants = allParticipants, settings = settings)
-                    4 -> AdminSettingsTab(
-                        settings = settings,
-                        isBusy = isBusy,
-                        onSaveBanner = onSaveBanner,
-                        onSaveDepartments = onSaveDepartments,
-                        onSaveExtra = onSaveExtra
-                    )
-                    5 -> AdminStaffTab(
-                        staffList = staffList,
-                        currentAdminUid = staff.uid,
-                        isBusy = isBusy,
-                        onCreateStaff = onCreateStaff,
-                        onToggleStaff = onToggleStaff
-                    )
+                Crossfade(targetState = selectedTab, label = "adminTab") { tab ->
+                    when (tab) {
+                        0 -> AdminOverviewTab(
+                            stats = stats,
+                            settings = settings,
+                            isLoading = isLoading,
+                            databaseError = databaseError,
+                            onNavigateTab = { selectedTab = it }
+                        )
+                        1 -> AdminParticipantsTab(
+                            items = filteredParticipants,
+                            totalCount = allParticipants.size,
+                            isLoading = isLoading,
+                            databaseError = databaseError,
+                            filterState = filterState,
+                            settings = settings,
+                            onUpdateFilter = onUpdateFilter,
+                            onLoadMore = onLoadMore,
+                            onOpen = onOpenParticipant
+                        )
+                        2 -> AdminBloodDonorsTab(
+                            items = allParticipants.filter { it.registration.isBloodDonorWilling },
+                            settings = settings,
+                            isLoading = isLoading,
+                            databaseError = databaseError,
+                            onOpen = onOpenParticipant
+                        )
+                        3 -> AdminExportsTab(participants = allParticipants, settings = settings)
+                        4 -> AdminManageHubTab(
+                            settings = settings,
+                            staffList = staffList,
+                            currentAdminUid = staff.uid,
+                            isBusy = isBusy,
+                            language = language,
+                            onSaveBanner = onSaveBanner,
+                            onSaveDepartments = onSaveDepartments,
+                            onSaveExtra = onSaveExtra,
+                            onCreateStaff = onCreateStaff,
+                            onToggleStaff = onToggleStaff,
+                            onSubmitWalkIn = onSubmitWalkIn,
+                            onOpenCreatedRecord = onOpenCreatedRecord
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AdminManageHubTab(
+    settings: CampSettings,
+    staffList: List<StaffUser>,
+    currentAdminUid: String,
+    isBusy: Boolean,
+    language: AppLanguage,
+    onSaveBanner: (BannerConfig) -> Unit,
+    onSaveDepartments: (List<DepartmentConfig>) -> Unit,
+    onSaveExtra: (ExtraCampSettings) -> Unit,
+    onCreateStaff: (String, String, String, StaffRole) -> Unit,
+    onToggleStaff: (StaffUser) -> Unit,
+    onSubmitWalkIn: (
+        String, Int, String, String, String, String?, String?, String, String,
+        Boolean, List<String>, String?, List<DepartmentConfig>, (RegistrationRecord) -> Unit
+    ) -> Unit,
+    onOpenCreatedRecord: (RegistrationRecord) -> Unit
+) {
+    var subTab by remember { mutableIntStateOf(0) }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(selected = subTab == 0, onClick = { subTab = 0 }, label = { Text("Camp Settings") })
+            FilterChip(selected = subTab == 1, onClick = { subTab = 1 }, label = { Text("Staff (${staffList.size})") })
+            FilterChip(selected = subTab == 2, onClick = { subTab = 2 }, label = { Text("Walk-In Register") })
+        }
+        when (subTab) {
+            0 -> AdminSettingsTab(
+                settings = settings,
+                isBusy = isBusy,
+                onSaveBanner = onSaveBanner,
+                onSaveDepartments = onSaveDepartments,
+                onSaveExtra = onSaveExtra
+            )
+            1 -> AdminStaffTab(
+                staffList = staffList,
+                currentAdminUid = currentAdminUid,
+                isBusy = isBusy,
+                onCreateStaff = onCreateStaff,
+                onToggleStaff = onToggleStaff
+            )
+            2 -> WalkInRegistrationScreen(
+                settings = settings,
+                language = language,
+                isBusy = isBusy,
+                onSubmit = onSubmitWalkIn,
+                onOpenCreatedParticipant = onOpenCreatedRecord
+            )
         }
     }
 }
@@ -239,6 +315,8 @@ fun AdminDashboardScreen(
 private fun AdminOverviewTab(
     stats: DashboardStats,
     settings: CampSettings,
+    isLoading: Boolean,
+    databaseError: String?,
     onNavigateTab: (Int) -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -246,8 +324,18 @@ private fun AdminOverviewTab(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (!databaseError.isNullOrBlank() || (isLoading && stats.totalRegistrations == 0)) {
+            item {
+                DatabaseStatusCard(
+                    isLoading = isLoading,
+                    errorMessage = databaseError,
+                    isEmpty = false,
+                    emptyMessage = ""
+                )
+            }
+        }
         item {
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(settings.banner.titleEn, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("${settings.banner.dateEn} · ${settings.banner.venueEn}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -281,10 +369,10 @@ private fun AdminOverviewTab(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(onClick = { onNavigateTab(1) }, modifier = Modifier.weight(1f)) {
-                    Text("View Participants")
+                    Text("View Patients", maxLines = 1)
                 }
                 OutlinedButton(onClick = { onNavigateTab(3) }, modifier = Modifier.weight(1f)) {
-                    Text("Export Reports")
+                    Text("Export Reports", maxLines = 1)
                 }
             }
         }
@@ -295,6 +383,8 @@ private fun AdminOverviewTab(
 private fun AdminParticipantsTab(
     items: List<ParticipantWithAttendance>,
     totalCount: Int,
+    isLoading: Boolean,
+    databaseError: String?,
     filterState: RegistrationFilterState,
     settings: CampSettings,
     onUpdateFilter: ((RegistrationFilterState) -> RegistrationFilterState) -> Unit,
@@ -307,7 +397,7 @@ private fun AdminParticipantsTab(
             OutlinedTextField(
                 value = filterState.query,
                 onValueChange = { q -> onUpdateFilter { it.copy(query = q) } },
-                label = { Text(strings.searchHint) },
+                label = { Text(strings.searchHint, maxLines = 1) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -369,47 +459,56 @@ private fun AdminParticipantsTab(
             }
         }
 
-        LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(items, key = { it.registration.regKey }) { item ->
-                val reg = item.registration
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpen(item) }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+        if (items.isEmpty()) {
+            DatabaseStatusCard(
+                isLoading = isLoading,
+                errorMessage = databaseError,
+                isEmpty = true,
+                emptyMessage = if (totalCount == 0) "No registrations in database yet." else "No participants match your current filters."
+            )
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(items, key = { it.registration.regKey }) { item ->
+                    val reg = item.registration
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpen(item) }
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(reg.fullName, fontWeight = FontWeight.Bold)
-                            Text(
-                                "${reg.registrationId} · ${reg.mobile} · ${reg.age}y",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace
-                            )
-                            Text(
-                                "BG: ${item.attendance.verifiedBloodGroup ?: reg.bloodGroup} · ${reg.selectedDepartmentNamesEn.joinToString(", ")}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(reg.fullName, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "${reg.registrationId} · ${reg.mobile} · ${reg.age}y",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                Text(
+                                    "BG: ${item.attendance.verifiedBloodGroup ?: reg.bloodGroup} · ${reg.selectedDepartmentNamesEn.joinToString(", ")}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            StatusPill(
+                                text = if (item.isCampAttended) "ATTENDED" else "PENDING",
+                                color = if (item.isCampAttended) MedicalGreen else MedicalAmber
                             )
                         }
-                        StatusPill(
-                            text = if (item.isCampAttended) "ATTENDED" else "PENDING",
-                            color = if (item.isCampAttended) MedicalGreen else MedicalAmber
-                        )
                     }
                 }
-            }
-            if (items.size < totalCount) {
-                item {
-                    OutlinedButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
-                        Text("Load More (${items.size}/$totalCount)")
+                if (items.size < totalCount) {
+                    item {
+                        OutlinedButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
+                            Text("Load More (${items.size}/$totalCount)")
+                        }
                     }
                 }
             }
@@ -421,6 +520,8 @@ private fun AdminParticipantsTab(
 private fun AdminBloodDonorsTab(
     items: List<ParticipantWithAttendance>,
     settings: CampSettings,
+    isLoading: Boolean,
+    databaseError: String?,
     onOpen: (ParticipantWithAttendance) -> Unit
 ) {
     val context = LocalContext.current
@@ -479,31 +580,40 @@ private fun AdminBloodDonorsTab(
             }
         }
         Spacer(Modifier.height(10.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(filtered, key = { it.registration.regKey }) { item ->
-                val reg = item.registration
-                val att = item.attendance
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().clickable { onOpen(item) }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+        if (filtered.isEmpty()) {
+            DatabaseStatusCard(
+                isLoading = isLoading,
+                errorMessage = databaseError,
+                isEmpty = true,
+                emptyMessage = "No willing blood donors found."
+            )
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(filtered, key = { it.registration.regKey }) { item ->
+                    val reg = item.registration
+                    val att = item.attendance
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { onOpen(item) }
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(reg.fullName, fontWeight = FontWeight.Bold)
-                            Text("${reg.registrationId} · ${reg.mobile}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                            Text(
-                                "Reg BG: ${reg.bloodGroup} | Verified: ${att.verifiedBloodGroup ?: "Pending"}",
-                                style = MaterialTheme.typography.labelSmall
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(reg.fullName, fontWeight = FontWeight.Bold)
+                                Text("${reg.registrationId} · ${reg.mobile}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                                Text(
+                                    "Reg BG: ${reg.bloodGroup} | Verified: ${att.verifiedBloodGroup ?: "Pending"}",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                            StatusPill(
+                                text = if (att.bloodTestCompleted) "TESTED" else "NOT TESTED",
+                                color = if (att.bloodTestCompleted) MedicalGreen else MedicalAmber
                             )
                         }
-                        StatusPill(
-                            text = if (att.bloodTestCompleted) "TESTED" else "NOT TESTED",
-                            color = if (att.bloodTestCompleted) MedicalGreen else MedicalAmber
-                        )
                     }
                 }
             }

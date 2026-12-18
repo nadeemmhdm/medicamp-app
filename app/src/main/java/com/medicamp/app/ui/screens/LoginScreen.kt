@@ -58,12 +58,15 @@ fun LoginScreen(
     language: AppLanguage,
     onToggleLanguage: () -> Unit,
     onSignIn: (String, String) -> Unit,
+    onVerifyTotp: (String) -> Unit,
+    onCancelTotp: () -> Unit,
     onForgotPassword: (String) -> Unit,
     onClearMessage: () -> Unit
 ) {
     val strings = LocalAppStrings.current
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var totpCode by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var showForgotDialog by remember { mutableStateOf(false) }
     var resetEmail by remember { mutableStateOf("") }
@@ -142,6 +145,47 @@ fun LoginScreen(
                     elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
+                        if (loginState is LoginUiState.RequiresTotp) {
+                            Text(
+                                "Two-Factor Verification",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "Enter the 6-digit code from your authenticator app for ${loginState.staff.email}.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            OutlinedTextField(
+                                value = totpCode,
+                                onValueChange = { if (it.length <= 6) totpCode = it.filter(Char::isDigit) },
+                                label = { Text("6-Digit Authenticator Code") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Button(
+                                onClick = { onVerifyTotp(totpCode) },
+                                enabled = totpCode.length == 6,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().height(50.dp)
+                            ) {
+                                Text("Verify & Continue", fontWeight = FontWeight.SemiBold)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(
+                                onClick = {
+                                    totpCode = ""
+                                    onCancelTotp()
+                                },
+                                modifier = Modifier.align(Alignment.End)
+                            ) {
+                                Text("Back to Sign In")
+                            }
+                        } else {
                         OutlinedTextField(
                             value = email,
                             onValueChange = {
@@ -246,6 +290,7 @@ fun LoginScreen(
                             modifier = Modifier.align(Alignment.End)
                         ) {
                             Text(strings.forgotPassword)
+                        }
                         }
                     }
                 }

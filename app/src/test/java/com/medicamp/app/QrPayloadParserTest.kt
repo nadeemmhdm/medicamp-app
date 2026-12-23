@@ -60,4 +60,9 @@ class QrPayloadParserTest {
         org.junit.Assert.assertTrue(web.isValidFormat)
         org.junit.Assert.assertTrue(QrPayloadParser.parse("PH-260812-0042").isValidFormat)
     }
+
+    @Test
+    fun acceptsConfirmationLink() {
+        org.junit.Assert.assertEquals("-Ab_1", QrPayloadParser.parse("https://poomukham.org/medical-camp/?id=-Ab_1").regKey)
+    }
 }

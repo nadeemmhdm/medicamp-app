@@ -151,12 +151,10 @@ fun QrScannerScreen(
                     CameraSelector.DEFAULT_BACK_CAMERA
                 }
 
+                androidx.compose.runtime.key(useFrontCamera) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        PreviewView(ctx)
-                    },
-                    update = { previewView ->
+                    factory = { ctx -> PreviewView(ctx).also { previewView ->
                         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
                         cameraProviderFuture.addListener({
                             val cameraProvider = cameraProviderFuture.get()
@@ -204,8 +202,9 @@ fun QrScannerScreen(
                                 // Ignore camera bind race
                             }
                         }, ContextCompat.getMainExecutor(context))
-                    }
+                    } }
                 )
+                }
 
                 // Overlay controls
                 Row(
@@ -321,7 +320,8 @@ fun QrScannerScreen(
             Button(
                 onClick = {
                     lastScannedRaw = null
-                    processScannedCode(manualInput)
+                    val typed = manualInput.trim().uppercase()
+                    processScannedCode(if (typed.firstOrNull()?.isDigit() == true) "PH-$typed" else typed)
                 },
                 enabled = manualInput.isNotBlank(),
                 shape = RoundedCornerShape(12.dp)

@@ -257,6 +257,19 @@ fun MedicampGlassNavBar(
             shadowElevation = 14.dp,
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
         ) {
+            androidx.compose.foundation.layout.BoxWithConstraints {
+                val tabWidth = (maxWidth - 12.dp - 4.dp * (items.size - 1)) / items.size
+                val pillX by androidx.compose.animation.core.animateDpAsState(
+                    targetValue = 6.dp + (tabWidth + 4.dp) * selectedIndex,
+                    animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow),
+                    label = "pill"
+                )
+                Box(Modifier.matchParentSize().padding(vertical = 6.dp)) {
+                    Box(
+                        Modifier.offset(x = pillX).width(tabWidth).fillMaxHeight()
+                            .clip(RoundedCornerShape(999.dp)).background(Color(0xEBFFFFFF))
+                    )
+                }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -285,7 +298,7 @@ fun MedicampGlassNavBar(
                         label = "glassNavScale"
                     )
                     val bgColor by animateColorAsState(
-                        targetValue = if (selected) Color(0xEBFFFFFF) else Color.Transparent,
+                        targetValue = Color.Transparent,
                         animationSpec = tween(200),
                         label = "glassNavBg"
                     )
@@ -327,6 +340,7 @@ fun MedicampGlassNavBar(
                         )
                     }
                 }
+            }
             }
         }
     }

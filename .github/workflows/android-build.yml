@@ -85,8 +85,8 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push' && env.PLACEHOLDER_FIREBASE != 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.0-${{ github.run_number }}
-          name: MEDICAMP Android v1.4.0 (Build ${{ github.run_number }})
+          tag_name: v1.5.0-${{ github.run_number }}
+          name: MEDICAMP Android v1.5.0 (Build ${{ github.run_number }})
           body: |
             Automated MEDICAMP Admin & Volunteer Android APK release from commit `${{ github.sha }}`.
             - `app-release.apk` — Minified release build

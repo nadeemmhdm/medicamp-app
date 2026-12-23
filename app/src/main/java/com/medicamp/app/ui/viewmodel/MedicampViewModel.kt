@@ -190,6 +190,7 @@ class MedicampViewModel @Inject constructor(
         val list = participants.value
         val match = list.firstOrNull { item ->
             val reg = item.registration
+            (parsed.regKey != null && reg.regKey == parsed.regKey) ||
             (!parsed.qrToken.isNullOrBlank() && reg.qrToken.equals(parsed.qrToken, ignoreCase = true)) ||
                 (!parsed.registrationId.isNullOrBlank() && reg.registrationId.equals(parsed.registrationId, ignoreCase = true)) ||
                 reg.qrToken.equals(rawInput.trim(), ignoreCase = true) ||

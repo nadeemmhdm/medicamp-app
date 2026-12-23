@@ -3,10 +3,11 @@ package com.medicamp.app.util
 data class ParsedQrResult(
     val registrationId: String? = null,
     val qrToken: String? = null,
-    val raw: String
+    val raw: String,
+    val regKey: String? = null
 ) {
     val isValidFormat: Boolean
-        get() = !qrToken.isNullOrBlank() || !registrationId.isNullOrBlank()
+        get() = !qrToken.isNullOrBlank() || !registrationId.isNullOrBlank() || !regKey.isNullOrBlank()
 }
 
 /**
@@ -35,6 +36,10 @@ object QrPayloadParser {
                 qrToken = token,
                 raw = rawInput
             )
+        }
+
+        Regex("^https://(www\\.)?poomukham\\.org/medical-camp/?\\?(?:.*&)?id=([A-Za-z0-9_-]+)").find(trimmed)?.let {
+            return ParsedQrResult(raw = rawInput, regKey = it.groupValues[2])
         }
 
         if (QR_TOKEN_REGEX.matches(trimmed)) {

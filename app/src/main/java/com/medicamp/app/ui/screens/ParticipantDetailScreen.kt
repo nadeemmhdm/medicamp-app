@@ -1,5 +1,6 @@
 package com.medicamp.app.ui.screens
 
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -241,31 +242,7 @@ fun ParticipantDetailScreen(
                 }
             }
 
-            // Admin Pass & WhatsApp Actions
-            if (isAdmin) {
-                Card(shape = RoundedCornerShape(16.dp)) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text("Registration Pass & Sharing", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            FilledTonalIconButton(
-                                onClick = {
-                                    val pdf = PassExportManager.saveIdCardPdf(context, participant, settings, language)
-                                    PassExportManager.printPdf(context, pdf, "MEDCAMP-${reg.registrationId}")
-                                },
-                                modifier = Modifier.size(56.dp)
-                            ) { Icon(Icons.Default.Print, contentDescription = strings.printPass) }
-                            FilledIconButton(
-                                onClick = { showWhatsAppPreview = true },
-                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = MedicalGreen),
-                                modifier = Modifier.size(56.dp)
-                            ) { Icon(Icons.Default.Chat, contentDescription = strings.whatsappShare) }
-                        }
-                    }
-                }
-            }
+
 
             // Medical & Blood Summary
             Card(shape = RoundedCornerShape(16.dp)) {
@@ -453,6 +430,39 @@ fun ParticipantDetailScreen(
                     }
                 }
             }
+            // Admin Pass & WhatsApp Actions
+            if (isAdmin) {
+                Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Registration Pass & Sharing", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            FilledTonalButton(
+                                onClick = {
+                                    val pdf = PassExportManager.saveIdCardPdf(context, participant, settings, language)
+                                    PassExportManager.printPdf(context, pdf, "MEDCAMP-${reg.registrationId}")
+                                },
+                                modifier = Modifier.weight(1f).height(52.dp)
+                            ) {
+                                Icon(Icons.Default.Print, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Print")
+                            }
+                            Button(
+                                onClick = { showWhatsAppPreview = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = MedicalGreen),
+                                modifier = Modifier.weight(1f).height(52.dp)
+                            ) {
+                                Icon(Icons.Default.Chat, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Reminder")
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -602,7 +612,7 @@ fun ParticipantDetailScreen(
         }
         AlertDialog(
             onDismissRequest = { showWhatsAppPreview = false },
-            title = { Text("WhatsApp Confirmation (${reg.mobile})") },
+            title = { Text("Reminder to (${reg.mobile})") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(

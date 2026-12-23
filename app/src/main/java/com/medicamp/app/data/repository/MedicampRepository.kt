@@ -152,8 +152,10 @@ class MedicampRepository @Inject constructor(
                 val extraSnap = snapshot.child("extra")
                 val extra = ExtraCampSettings(
                     instructionsEn = extraSnap.child("instructionsEn").getValue(String::class.java)
+                        ?: snapshot.child("confirmationMessage").child("instructionsEn").getValue(String::class.java)
                         ?: ExtraCampSettings().instructionsEn,
                     instructionsMl = extraSnap.child("instructionsMl").getValue(String::class.java)
+                        ?: snapshot.child("confirmationMessage").child("instructionsMl").getValue(String::class.java)
                         ?: ExtraCampSettings().instructionsMl,
                     teamContacts = extraSnap.child("teamContacts").getValue(String::class.java) ?: "",
                     registrationOpen = extraSnap.child("registrationOpen").getValue(Boolean::class.java) ?: true

@@ -12,15 +12,26 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.medicamp.app"
+        applicationId = "com.nmdevteam.camp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        System.getenv("KEYSTORE_FILE")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "medcamp"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
         }
     }
 
@@ -33,7 +44,7 @@ android {
                 "proguard-rules.pro"
             )
             // Uses debug signing if release keystore is not configured; CI/local can override via signingConfigs
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
         debug {
             versionNameSuffix = "-debug"

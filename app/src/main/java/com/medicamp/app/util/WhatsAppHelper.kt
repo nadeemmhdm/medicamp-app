@@ -30,7 +30,7 @@ object WhatsAppHelper {
         return if (language == AppLanguage.ML) {
             """
             നമസ്കാരം ${reg.fullName},
-            MEDICAMP രജിസ്ട്രേഷൻ സ്ഥിരീകരിച്ചു.
+            *MEDCAMP* രജിസ്ട്രേഷൻ സ്ഥിരീകരിച്ചു.
             രജിസ്ട്രേഷൻ ഐഡി: ${reg.registrationId}
             തീയതി: ${settings.banner.dateMl}
             സ്ഥലം: ${settings.banner.venueMl}
@@ -40,12 +40,14 @@ object WhatsAppHelper {
         } else {
             """
             Hello ${reg.fullName},
-            Your MEDICAMP registration is confirmed.
-            Registration ID: ${reg.registrationId}
+            Your *MEDCAMP* registration is *confirmed*.
+            *Registration ID:* ${reg.registrationId}
+            *Age / Gender:* ${reg.age} / ${reg.gender}
+            *Place:* ${reg.place}
             Date: ${settings.banner.dateEn}
             Venue: ${settings.banner.venueEn}
             Hours: ${settings.banner.hoursEn}
-            Instructions: ${settings.extra.instructionsEn}
+            _Instructions:_ ${settings.extra.instructionsEn}
             """.trimIndent()
         }
     }
@@ -81,7 +83,26 @@ object WhatsAppHelper {
                 putExtra(Intent.EXTRA_TEXT, message)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(chooser, "Share MEDICAMP Pass"))
+            context.startActivity(Intent.createChooser(chooser, "Share MEDCAMP Pass"))
+        }
+    }
+
+    fun shareQrViaWhatsApp(context: Context, mobile: String, qr: android.graphics.Bitmap, message: String) {
+        val file = File(context.cacheDir, "exports/qr.png").apply { parentFile?.mkdirs() }
+        file.outputStream().use { qr.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, PassExportManager.getUriForFile(context, file))
+            putExtra(Intent.EXTRA_TEXT, message)
+            putExtra("jid", "${normalizeIndianWhatsAppNumber(mobile)}@s.whatsapp.net")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            setPackage("com.whatsapp")
+        }
+        try {
+            context.startActivity(send)
+        } catch (_: Exception) {
+            send.setPackage(null)
+            context.startActivity(Intent.createChooser(send, "Share MEDCAMP QR"))
         }
     }
 }

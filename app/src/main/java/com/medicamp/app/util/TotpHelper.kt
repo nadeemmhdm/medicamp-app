@@ -22,7 +22,7 @@ object TotpHelper {
         return encodeBase32(bytes)
     }
 
-    fun buildOtpAuthUri(email: String, secret: String, issuer: String = "MEDICAMP"): String {
+    fun buildOtpAuthUri(email: String, secret: String, issuer: String = "MEDCAMP"): String {
         val label = "${issuer}:${email}".replace(" ", "%20")
         return "otpauth://totp/$label?secret=$secret&issuer=$issuer&algorithm=SHA1&digits=6&period=30"
     }

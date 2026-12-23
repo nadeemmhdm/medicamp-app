@@ -260,12 +260,12 @@ fun ParticipantDetailScreen(
                                 label = strings.sharePass,
                                 onClick = {
                                     val pdf = PassExportManager.saveIdCardPdf(context, participant, settings, language)
-                                    PassExportManager.shareFile(context, pdf, "application/pdf", "Share MEDICAMP Pass")
+                                    PassExportManager.shareFile(context, pdf, "application/pdf", "Share MEDCAMP Pass")
                                 }
                             )
                             OutlinedButton(onClick = {
                                 val pdf = PassExportManager.saveIdCardPdf(context, participant, settings, language)
-                                PassExportManager.printPdf(context, pdf, "MEDICAMP-${reg.registrationId}")
+                                PassExportManager.printPdf(context, pdf, "MEDCAMP-${reg.registrationId}")
                             }) {
                                 Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -661,6 +661,12 @@ fun ParticipantDetailScreen(
                         showWhatsAppPreview = false
                     }) {
                         Text("Open Chat")
+                    }
+                    TextButton(onClick = {
+                        WhatsAppHelper.shareQrViaWhatsApp(context, reg.mobile, qrBitmap, message)
+                        showWhatsAppPreview = false
+                    }) {
+                        Text("Send QR")
                     }
                     TextButton(onClick = { showWhatsAppPreview = false }) {
                         Text(strings.cancel)

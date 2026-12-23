@@ -193,7 +193,8 @@ class MedicampViewModel @Inject constructor(
             (!parsed.qrToken.isNullOrBlank() && reg.qrToken.equals(parsed.qrToken, ignoreCase = true)) ||
                 (!parsed.registrationId.isNullOrBlank() && reg.registrationId.equals(parsed.registrationId, ignoreCase = true)) ||
                 reg.qrToken.equals(rawInput.trim(), ignoreCase = true) ||
-                reg.registrationId.equals(rawInput.trim(), ignoreCase = true)
+                reg.registrationId.equals(rawInput.trim(), ignoreCase = true) ||
+                reg.registrationId.equals("PH-" + rawInput.trim(), ignoreCase = true)
         }
         if (match != null) {
             _recentScans.value = (listOf(match) + _recentScans.value.filterNot {

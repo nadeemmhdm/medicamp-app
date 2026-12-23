@@ -160,7 +160,8 @@ fun VolunteerDashboardScreen(
                 OfflineStatusBanner(isOnline = isOnline)
 
                 Crossfade(targetState = selectedTab, label = "volunteerTab") { tab ->
-                    when (tab) {
+                    androidx.compose.animation.Crossfade(targetState = tab, label = "tabs") { tab ->
+when (tab) {
                         0 -> QrScannerScreen(
                             onParticipantMatched = onOpenParticipant,
                             lookupParticipant = lookupParticipant,
@@ -221,6 +222,7 @@ fun VolunteerDashboardScreen(
                             showDoctorStatus = true
                         )
                     }
+}
                 }
             }
         }

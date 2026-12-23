@@ -41,6 +41,7 @@ object WhatsAppHelper {
             """
             Hello ${reg.fullName},
             Your *MEDCAMP* registration is *confirmed*.
+            *Camp:* ${settings.banner.titleEn}
             *Registration ID:* ${reg.registrationId}
             *Age / Gender:* ${reg.age} / ${reg.gender}
             *Place:* ${reg.place}
@@ -63,7 +64,8 @@ object WhatsAppHelper {
     fun sharePdfViaWhatsApp(
         context: Context,
         pdfFile: File,
-        message: String
+        message: String,
+        mobile: String
     ) {
         val uri = PassExportManager.getUriForFile(context, pdfFile)
         val waIntent = Intent(Intent.ACTION_SEND).apply {
@@ -71,6 +73,7 @@ object WhatsAppHelper {
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_TEXT, message)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            putExtra("jid", "${normalizeIndianWhatsAppNumber(mobile)}@s.whatsapp.net")
             setPackage("com.whatsapp")
         }
         try {

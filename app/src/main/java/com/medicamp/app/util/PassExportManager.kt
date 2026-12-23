@@ -51,122 +51,49 @@ object PassExportManager {
         language: AppLanguage
     ): Bitmap {
         val reg = participant.registration
-        val att = participant.attendance
-        val width = 800
-        val height = 1080
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val ml = language == AppLanguage.ML
+        val bitmap = Bitmap.createBitmap(800, 1080, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.WHITE)
+        canvas.drawColor(Color.parseColor("#EAF2FF"))
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        // Header Band (Medical Blue)
-        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#0B57D0")
+        fun text(value: String, y: Float, size: Float, color: String, bold: Boolean = false) {
+            val paint = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = size
+                this.color = Color.parseColor(color)
+                typeface = Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
+            }
+            val layout = android.text.StaticLayout.Builder.obtain(value, 0, value.length, paint, 680)
+                .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
+                .setMaxLines(2)
+                .setEllipsize(android.text.TextUtils.TruncateAt.END)
+                .build()
+            canvas.save()
+            canvas.translate(60f, y)
+            layout.draw(canvas)
+            canvas.restore()
         }
-        canvas.drawRect(0f, 0f, width.toFloat(), 175f, headerPaint)
 
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 38f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        canvas.drawText("MEDCAMP PASS", 44f, 66f, titlePaint)
+        fill.color = Color.parseColor("#0B57D0")
+        canvas.drawRoundRect(RectF(0f, -40f, 800f, 260f), 40f, 40f, fill)
+        text("MEDCAMP", 36f, 46f, "#FFFFFF", true)
+        text(if (ml) settings.banner.titleMl else settings.banner.titleEn, 110f, 28f, "#DBEAFE")
 
-        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#DBEAFE")
-            textSize = 22f
-        }
-        val campTitle = if (language == AppLanguage.ML) settings.banner.titleMl else settings.banner.titleEn
-        canvas.drawText(campTitle.take(48), 44f, 108f, subPaint)
+        fill.color = Color.WHITE
+        canvas.drawRoundRect(RectF(40f, 290f, 760f, 1040f), 36f, 36f, fill)
+        text(reg.fullName, 320f, 42f, "#0F172A", true)
+        text("${reg.age} yrs, ${reg.gender}, ${reg.place}", 420f, 24f, "#475569")
 
-        val dateVenue = if (language == AppLanguage.ML) {
-            "${settings.banner.dateMl} · ${settings.banner.venueMl}"
-        } else {
-            "${settings.banner.dateEn} · ${settings.banner.venueEn}"
-        }
-        subPaint.textSize = 18f
-        canvas.drawText(dateVenue.take(58), 44f, 144f, subPaint)
-
-        // QR Code Box
         val payload = QrPayloadParser.buildWebsiteCompatibleQrPayload(
-            registrationId = reg.registrationId,
-            qrToken = reg.qrToken,
-            fullName = reg.fullName,
-            selectedDepartments = reg.selectedDepartments
+            reg.registrationId, reg.qrToken, reg.fullName, reg.selectedDepartments
         )
-        val qrBitmap = QrBitmapGenerator.generate(payload, 340)
-        val qrLeft = (width - 340) / 2f
-        val qrTop = 210f
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#CBD5E1")
-            style = Paint.Style.STROKE
-            strokeWidth = 3f
-        }
-        canvas.drawRoundRect(
-            RectF(qrLeft - 18f, qrTop - 18f, qrLeft + 358f, qrTop + 358f),
-            18f,
-            18f,
-            borderPaint
-        )
-        canvas.drawBitmap(qrBitmap, qrLeft, qrTop, null)
+        canvas.drawBitmap(QrBitmapGenerator.generate(payload, 360), 220f, 475f, null)
 
-        // Registration ID
-        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#64748B")
-            textSize = 18f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        canvas.drawText("REGISTRATION ID", width / 2f, 615f, labelPaint)
-
-        val idPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#0F172A")
-            textSize = 38f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.MONOSPACE
-        }
-        canvas.drawText(reg.registrationId, width / 2f, 662f, idPaint)
-
-        // Divider
-        val divPaint = Paint().apply {
-            color = Color.parseColor("#E2E8F0")
-            strokeWidth = 2f
-        }
-        canvas.drawLine(44f, 695f, width - 44f, 695f, divPaint)
-
-        // Participant Details
-        val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#64748B")
-            textSize = 18f
-        }
-        val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#0F172A")
-            textSize = 23f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-
-        val deptNames = if (language == AppLanguage.ML) {
-            reg.selectedDepartmentNamesMl.ifEmpty { reg.selectedDepartments }
-        } else {
-            reg.selectedDepartmentNamesEn.ifEmpty { reg.selectedDepartments }
-        }.joinToString(" · ")
-
-        val verifiedBg = att.verifiedBloodGroup?.let { "Verified: $it" } ?: "Reg: ${reg.bloodGroup}"
-
-        val rows = listOf(
-            "Participant" to "${reg.fullName} (${reg.age} yrs · ${reg.gender})",
-            "Mobile & Place" to "${reg.mobile} · ${reg.place}",
-            "Clinics (Max 2)" to deptNames,
-            "Blood Group & Donor" to "$verifiedBg · Donor: ${reg.bloodDonationWillingness.uppercase()}",
-            "Attendance Status" to if (participant.isCampAttended) "CHECKED IN" else "REGISTERED"
-        )
-
-        var y = 738f
-        for ((k, v) in rows) {
-            canvas.drawText(k, 44f, y, keyPaint)
-            canvas.drawText(v.take(54), 44f, y + 30f, valPaint)
-            y += 66f
-        }
-
+        fill.color = Color.parseColor("#DBEAFE")
+        canvas.drawRoundRect(RectF(170f, 852f, 630f, 912f), 30f, 30f, fill)
+        text(reg.registrationId, 862f, 30f, "#0B57D0", true)
+        text(if (ml) "${settings.banner.dateMl}, ${settings.banner.hoursMl}" else "${settings.banner.dateEn}, ${settings.banner.hoursEn}", 930f, 24f, "#0F172A", true)
+        text(if (ml) settings.banner.venueMl else settings.banner.venueEn, 968f, 22f, "#475569")
         return bitmap
     }
 

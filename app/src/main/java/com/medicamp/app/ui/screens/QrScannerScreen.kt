@@ -313,7 +313,8 @@ fun QrScannerScreen(
             OutlinedTextField(
                 value = manualInput,
                 onValueChange = { manualInput = it },
-                label = { Text("Enter MC-... or MCQR-...", maxLines = 1) },
+                label = { Text("Registration ID", maxLines = 1) },
+                prefix = { Text("PH-") },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )

@@ -1,5 +1,9 @@
 package com.medicamp.app.ui.screens
 
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledIconButton
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -128,6 +132,17 @@ fun ParticipantDetailScreen(
     var showWhatsAppPreview by remember { mutableStateOf(false) }
     var showAttendanceConfirmDialog by remember { mutableStateOf(false) }
 
+    var pending by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    pending?.let { (what, action) ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("Confirm $what") },
+            text = { Text("Update ${reg.fullName} (${reg.registrationId})?") },
+            confirmButton = { Button(onClick = { pending = null; action() }) { Text("Confirm") } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(strings.cancel) } }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -155,8 +170,6 @@ fun ParticipantDetailScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Animated Go Back Button
-            AnimatedGoBackButton(onClick = onBack)
 
             // Identity + QR Header Card
             Card(
@@ -236,47 +249,19 @@ fun ParticipantDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text("Registration Pass & Sharing", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(onClick = {
-                                val pdf = PassExportManager.saveIdCardPdf(context, participant, settings, language)
-                                Toast.makeText(context, "Saved PDF: ${pdf.name}", Toast.LENGTH_SHORT).show()
-                            }) {
-                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(strings.generatePdf)
-                            }
-                            OutlinedButton(onClick = {
-                                val png = PassExportManager.saveIdCardPng(context, participant, settings, language)
-                                Toast.makeText(context, "Saved PNG: ${png.name}", Toast.LENGTH_SHORT).show()
-                            }) {
-                                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(strings.generatePng)
-                            }
-                            UiverseShareButton(
-                                label = strings.sharePass,
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            FilledTonalIconButton(
                                 onClick = {
                                     val pdf = PassExportManager.saveIdCardPdf(context, participant, settings, language)
-                                    PassExportManager.shareFile(context, pdf, "application/pdf", "Share MEDCAMP Pass")
-                                }
-                            )
-                            OutlinedButton(onClick = {
-                                val pdf = PassExportManager.saveIdCardPdf(context, participant, settings, language)
-                                PassExportManager.printPdf(context, pdf, "MEDCAMP-${reg.registrationId}")
-                            }) {
-                                Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(strings.printPass)
-                            }
-                            Button(
+                                    PassExportManager.printPdf(context, pdf, "MEDCAMP-${reg.registrationId}")
+                                },
+                                modifier = Modifier.size(56.dp)
+                            ) { Icon(Icons.Default.Print, contentDescription = strings.printPass) }
+                            FilledIconButton(
                                 onClick = { showWhatsAppPreview = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = MedicalTeal)
-                            ) {
-                                Text(strings.whatsappShare)
-                            }
+                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = MedicalGreen),
+                                modifier = Modifier.size(56.dp)
+                            ) { Icon(Icons.Default.Chat, contentDescription = strings.whatsappShare) }
                         }
                     }
                 }
@@ -336,6 +321,7 @@ fun ParticipantDetailScreen(
                 }
             }
 
+            if (participant.isCampAttended) {
             // STEP 2: Blood Test & Verified Blood Group
             Card(shape = RoundedCornerShape(16.dp)) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -373,7 +359,7 @@ fun ParticipantDetailScreen(
                         }
                     } else {
                         Button(
-                            onClick = onMarkBloodTestAttendance,
+                            onClick = { pending = "blood test" to onMarkBloodTestAttendance },
                             enabled = participant.isCampAttended && !isBusy,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -431,7 +417,7 @@ fun ParticipantDetailScreen(
                                     StatusPill("DONE", MedicalGreen)
                                 } else {
                                     Button(
-                                        onClick = { onMarkDoctorVisit(deptId) },
+                                        onClick = { pending = "$deptName visit" to { onMarkDoctorVisit(deptId) } },
                                         enabled = participant.isCampAttended && !isBusy && att.completedDoctorVisitCount < 2
                                     ) {
                                         Text(strings.markDoctorVisit)
@@ -441,6 +427,7 @@ fun ParticipantDetailScreen(
                         }
                     }
                 }
+            }
             }
 
             // Audit History (Admin)
@@ -630,7 +617,7 @@ fun ParticipantDetailScreen(
             confirmButton = {
                 Button(onClick = {
                     val pdf = PassExportManager.saveIdCardPdf(context, participant, settings, language)
-                    WhatsAppHelper.sharePdfViaWhatsApp(context, pdf, message)
+                    WhatsAppHelper.sharePdfViaWhatsApp(context, pdf, message, reg.mobile)
                     onLogMessage(
                         MessageLogEntry(
                             registrationId = reg.registrationId,
@@ -642,36 +629,11 @@ fun ParticipantDetailScreen(
                     )
                     showWhatsAppPreview = false
                 }) {
-                    Text("Share PDF")
+                    Text("Send PDF")
                 }
             },
             dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        WhatsAppHelper.openWhatsAppChat(context, reg.mobile, message)
-                        onLogMessage(
-                            MessageLogEntry(
-                                registrationId = reg.registrationId,
-                                mobile = reg.mobile,
-                                channel = "whatsapp_chat",
-                                messagePreview = message,
-                                sentByUid = staff.uid
-                            )
-                        )
-                        showWhatsAppPreview = false
-                    }) {
-                        Text("Open Chat")
-                    }
-                    TextButton(onClick = {
-                        WhatsAppHelper.shareQrViaWhatsApp(context, reg.mobile, qrBitmap, message)
-                        showWhatsAppPreview = false
-                    }) {
-                        Text("Send QR")
-                    }
-                    TextButton(onClick = { showWhatsAppPreview = false }) {
-                        Text(strings.cancel)
-                    }
-                }
+                TextButton(onClick = { showWhatsAppPreview = false }) { Text(strings.cancel) }
             }
         )
     }

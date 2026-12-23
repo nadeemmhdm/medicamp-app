@@ -288,7 +288,7 @@ fun AdminSettingsTab(
         Card(shape = RoundedCornerShape(16.dp)) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Instructions, Contacts & Registration", fontWeight = FontWeight.Bold)
-                OutlinedTextField(value = extra.instructionsEn, onValueChange = { extra = extra.copy(instructionsEn = it) }, label = { Text("Camp Instructions (EN)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = extra.instructionsEn, onValueChange = { extra = extra.copy(instructionsEn = it) }, label = { Text("Camp Instructions (EN)") }, supportingText = { Text("WhatsApp style: *bold* _italic_ ~strike~") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = extra.instructionsMl, onValueChange = { extra = extra.copy(instructionsMl = it) }, label = { Text("Camp Instructions (ML)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = extra.teamContacts, onValueChange = { extra = extra.copy(teamContacts = it) }, label = { Text("Team Contact Numbers") }, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {

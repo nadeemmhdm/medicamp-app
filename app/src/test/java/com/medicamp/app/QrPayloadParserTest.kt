@@ -53,4 +53,11 @@ class QrPayloadParserTest {
         assertEquals("MC-2026-00099", parsed.registrationId)
         assertEquals("MCQR-00112233445566778899AABBCCDDEEFF", parsed.qrToken)
     }
+
+    @Test
+    fun acceptsWebsitePayloadAndPhIds() {
+        val web = QrPayloadParser.parse("{\"app\":\"MEDICAMP\",\"id\":\"PH-260812-0042\",\"token\":\"abc\"}")
+        org.junit.Assert.assertTrue(web.isValidFormat)
+        org.junit.Assert.assertTrue(QrPayloadParser.parse("PH-260812-0042").isValidFormat)
+    }
 }

@@ -54,7 +54,9 @@ jobs:
           gradle-version: 8.10.2
 
       - name: Run Unit Tests
-        run: gradle testDebugUnitTest
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest 2>&1 | tee test.log || { grep -E "^e:|FAILED|wrong" -A3 test.log | head -20 | sed 's/^/::error::/'; exit 1; }
 
       - name: Run Android Lint
         run: gradle lintDebug

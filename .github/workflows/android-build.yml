@@ -31,6 +31,14 @@ jobs:
             echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
           fi
 
+      - name: Check Firebase config
+        run: |
+          if ! grep -qs '"com.nmdevteam.camp"' app/google-services.json; then
+            cp app/google-services.example.json app/google-services.json
+            echo "PLACEHOLDER_FIREBASE=true" >> "$GITHUB_ENV"
+            echo "::warning::GOOGLE_SERVICES_JSON is missing or has no com.nmdevteam.camp client. Built with placeholder config; no release published."
+          fi
+
       - name: Restore signing key
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
@@ -72,7 +80,7 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
 
       - name: Publish GitHub Release
-        if: github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && env.PLACEHOLDER_FIREBASE != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.2.0-${{ github.run_number }}

@@ -1,5 +1,20 @@
 package com.medicamp.app
 
+import com.medicamp.app.ui.components.AnimatedMedLogo
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -118,10 +133,49 @@ fun MedicampRoot(
         }
     }
 
+    var welcome by remember { mutableStateOf<String?>(null) }
+    var greeted by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(staff, totpVerifiedUid) {
+        val u = staff
+        if (u == null) greeted = null
+        else if (greeted != u.uid && (!u.totpEnabled || u.totpSecret.isNullOrBlank() || totpVerifiedUid == u.uid)) {
+            greeted = u.uid
+            welcome = u.name
+            kotlinx.coroutines.delay(1600)
+            welcome = null
+        }
+    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val isAdmin = staff?.role == StaffRole.ADMIN
+    LaunchedEffect(isAdmin) {
+        if (isAdmin && android.os.Build.VERSION.SDK_INT >= 33) askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+    val known = remember(isAdmin) { mutableSetOf<String>() }
+    LaunchedEffect(participants, isLoading, isAdmin) {
+        if (!isAdmin || isLoading) return@LaunchedEffect
+        val first = known.isEmpty()
+        participants.forEach {
+            if (known.add(it.registration.regKey) && !first) {
+                notifyRegistration(context, it.registration.fullName, it.registration.registrationId)
+            }
+        }
+    }
+
     MedicampTheme(darkTheme = darkMode) {
+        welcome?.let { name ->
+            AlertDialog(
+                onDismissRequest = { welcome = null },
+                icon = { AnimatedMedLogo() },
+                title = { Text("Login successful") },
+                text = { Text("Welcome, $name") },
+                confirmButton = {}
+            )
+        }
         CompositionLocalProvider(LocalAppStrings provides stringsFor(language)) {
             Scaffold(
-                snackbarHost = { SnackbarHost(snackbarHostState) }
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                snackbarHost = { SnackbarHost(snackbarHostState, Modifier.navigationBarsPadding()) }
             ) { innerPadding ->
                 Box(
                     modifier = Modifier
@@ -130,7 +184,11 @@ fun MedicampRoot(
                 ) {
                     NavHost(
                         navController = navController,
-                        startDestination = "login"
+                        startDestination = "login",
+                        enterTransition = { slideInHorizontally { it / 4 } + fadeIn() },
+                        exitTransition = { fadeOut() },
+                        popEnterTransition = { fadeIn() },
+                        popExitTransition = { slideOutHorizontally { it / 4 } + fadeOut() }
                     ) {
                         composable("login") {
                             LoginScreen(
@@ -151,7 +209,9 @@ fun MedicampRoot(
                                 staff = currentStaff,
                                 isBusy = profileBusy,
                                 statusMessage = profileMessage,
-                                onBack = { navController.popBackStack() },
+                                onBack = {
+                                    if (navController.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) navController.popBackStack()
+                                },
                                 onChangePassword = mainViewModel::changePassword,
                                 onDeleteAccount = mainViewModel::deleteAccount,
                                 onEnableTotp = mainViewModel::enableTotp,
@@ -242,6 +302,7 @@ fun MedicampRoot(
 
                         composable("scanner") {
                             QrScannerScreen(
+                                modifier = Modifier.statusBarsPadding().navigationBarsPadding(),
                                 onParticipantMatched = { item ->
                                     navController.navigate("participant/${item.registration.regKey}") {
                                         popUpTo("scanner") { inclusive = true }
@@ -267,7 +328,9 @@ fun MedicampRoot(
                                 language = language,
                                 auditLogs = auditLogs.filter { it.participantRegKey == regKey },
                                 isBusy = isBusy,
-                                onBack = { navController.popBackStack() },
+                                onBack = {
+                                    if (navController.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) navController.popBackStack()
+                                },
                                 onMarkCampAttendance = {
                                     medicampViewModel.markCampAttendance(participant, currentStaff)
                                 },
@@ -299,4 +362,17 @@ fun MedicampRoot(
             }
         }
     }
+}
+
+private fun notifyRegistration(context: android.content.Context, name: String, id: String) {
+    val manager = context.getSystemService(android.app.NotificationManager::class.java)
+    manager.createNotificationChannel(
+        android.app.NotificationChannel("registrations", "New registrations", android.app.NotificationManager.IMPORTANCE_HIGH)
+    )
+    val note = android.app.Notification.Builder(context, "registrations")
+        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setContentTitle("New registration")
+        .setContentText("$name ($id)")
+        .build()
+    manager.notify(id.hashCode(), note)
 }

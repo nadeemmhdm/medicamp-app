@@ -206,7 +206,8 @@ fun AdminDashboardScreen(
                 OfflineStatusBanner(isOnline = isOnline)
 
                 Crossfade(targetState = selectedTab, label = "adminTab") { tab ->
-                    when (tab) {
+                    androidx.compose.animation.Crossfade(targetState = tab, label = "tabs") { tab ->
+when (tab) {
                         0 -> AdminOverviewTab(
                             stats = stats,
                             settings = settings,
@@ -248,6 +249,7 @@ fun AdminDashboardScreen(
                             onOpenCreatedRecord = onOpenCreatedRecord
                         )
                     }
+}
                 }
             }
         }

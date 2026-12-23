@@ -16,7 +16,7 @@ data class ParsedQrResult(
  */
 object QrPayloadParser {
 
-    private val REG_ID_REGEX = Regex("^MC-[0-9]{4}-[0-9A-Z]{4,10}$", RegexOption.IGNORE_CASE)
+    private val REG_ID_REGEX = Regex("^(PH-[0-9]{6}-[0-9]{4}|PKM-[0-9]{4}|MC-[0-9]{4}-[0-9A-Z]{4,10})$", RegexOption.IGNORE_CASE)
     private val QR_TOKEN_REGEX = Regex("^MCQR-[0-9A-F]{16,120}$", RegexOption.IGNORE_CASE)
 
     fun parse(rawInput: String): ParsedQrResult {
@@ -25,7 +25,7 @@ object QrPayloadParser {
 
         if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
             val app = extractJsonString(trimmed, "app")
-            if (!app.isNullOrEmpty() && !app.equals("MEDCAMP", ignoreCase = true)) {
+            if (!app.isNullOrEmpty() && !app.equals("MEDCAMP", ignoreCase = true) && !app.equals("MEDICAMP", ignoreCase = true)) {
                 return ParsedQrResult(raw = rawInput)
             }
             val token = extractJsonString(trimmed, "token")?.trim()?.ifEmpty { null }

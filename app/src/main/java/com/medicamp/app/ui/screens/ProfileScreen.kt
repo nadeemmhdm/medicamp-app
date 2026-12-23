@@ -144,7 +144,6 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (onBack != null) {
-                AnimatedGoBackButton(onClick = onBack)
             }
 
             // Identity Card

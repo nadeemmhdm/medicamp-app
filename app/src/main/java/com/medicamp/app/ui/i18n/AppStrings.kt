@@ -66,7 +66,7 @@ data class AppStrings(
 
 val EnglishStrings = AppStrings(
     appTitle = "MEDCAMP",
-    loginTitle = "Staff Portal Sign In",
+    loginTitle = "Sign in",
     loginSubtitle = "Sign in with your authorized Admin or Volunteer account",
     emailLabel = "Email Address",
     passwordLabel = "Password",
@@ -127,7 +127,7 @@ val EnglishStrings = AppStrings(
 
 val MalayalamStrings = AppStrings(
     appTitle = "മെഡിക്യാമ്പ്",
-    loginTitle = "സ്റ്റാഫ് ലോഗിൻ",
+    loginTitle = "ലോഗിൻ",
     loginSubtitle = "അംഗീകൃത അഡ്മിൻ അല്ലെങ്കിൽ വോളണ്ടിയർ അക്കൗണ്ട് ഉപയോഗിച്ച് ലോഗിൻ ചെയ്യുക",
     emailLabel = "ഇമെയിൽ വിലാസം",
     passwordLabel = "പാസ്‌വേഡ്",

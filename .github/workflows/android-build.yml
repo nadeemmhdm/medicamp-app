@@ -54,7 +54,9 @@ jobs:
           gradle-version: 8.10.2
 
       - name: Run Unit Tests
-        run: gradle testDebugUnitTest
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest 2>&1 | tee test.log || { grep -E "^e:|FAILED|wrong" -A3 test.log | head -20 | sed 's/^/::error::/'; exit 1; }
 
       - name: Run Android Lint
         run: gradle lintDebug
@@ -83,8 +85,8 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push' && env.PLACEHOLDER_FIREBASE != 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.0-${{ github.run_number }}
-          name: MEDICAMP Android v1.3.0 (Build ${{ github.run_number }})
+          tag_name: v1.4.0-${{ github.run_number }}
+          name: MEDICAMP Android v1.4.0 (Build ${{ github.run_number }})
           body: |
             Automated MEDICAMP Admin & Volunteer Android APK release from commit `${{ github.sha }}`.
             - `app-release.apk` — Minified release build

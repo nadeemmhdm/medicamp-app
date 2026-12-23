@@ -1,7 +1,7 @@
 package com.medicamp.app.data.model
 
 /**
- * Matches `/registrations/{regKey}` from the existing MEDICAMP website RTDB schema.
+ * Matches `/registrations/{regKey}` from the existing MEDCAMP website RTDB schema.
  */
 data class RegistrationRecord(
     val regKey: String = "",
@@ -25,7 +25,7 @@ data class RegistrationRecord(
     val privacyConsent: Boolean = true,
     val status: String = "registered",
     val language: String = "en",
-    val campEdition: String = "MEDICAMP-2026",
+    val campEdition: String = "MEDCAMP-2026",
     val createdAt: Long = 0L
 ) {
     val isBloodDonorWilling: Boolean

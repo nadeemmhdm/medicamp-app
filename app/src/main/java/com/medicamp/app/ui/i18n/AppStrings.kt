@@ -65,7 +65,7 @@ data class AppStrings(
 )
 
 val EnglishStrings = AppStrings(
-    appTitle = "MEDICAMP",
+    appTitle = "MEDCAMP",
     loginTitle = "Staff Portal Sign In",
     loginSubtitle = "Sign in with your authorized Admin or Volunteer account",
     emailLabel = "Email Address",
@@ -73,7 +73,7 @@ val EnglishStrings = AppStrings(
     loginButton = "Sign In",
     forgotPassword = "Forgot Password?",
     resetPasswordSent = "Password reset link sent to your email.",
-    unauthorizedError = "Access denied. Your account is not authorized for MEDICAMP staff.",
+    unauthorizedError = "Access denied. Your account is not authorized for MEDCAMP staff.",
     accountDisabledError = "Your staff account has been disabled by an Administrator.",
     offlineBanner = "Offline mode — Showing cached data. Writes require connection.",
     logout = "Sign Out",
@@ -106,7 +106,7 @@ val EnglishStrings = AppStrings(
     alreadyAttended = "Already Checked In",
     campAttendanceRequiredFirst = "Confirm camp attendance before blood test or doctor visit.",
     bloodTestRequiredFirst = "Mark blood test attendance before updating verified blood group.",
-    invalidQrMessage = "Invalid QR code. Please scan an official MEDICAMP pass.",
+    invalidQrMessage = "Invalid QR code. Please scan an official MEDCAMP pass.",
     participantNotFound = "No participant found matching this QR token or Registration ID.",
     copyId = "Copy ID",
     idCopied = "Registration ID copied",
@@ -167,7 +167,7 @@ val MalayalamStrings = AppStrings(
     alreadyAttended = "ഹാജർ രേഖപ്പെടുത്തിയിട്ടുണ്ട്",
     campAttendanceRequiredFirst = "രക്തപരിശോധനയ്ക്കും ഡോക്ടർ സന്ദർശനത്തിനും മുമ്പ് ക്യാമ്പ് ഹാജർ രേഖപ്പെടുത്തുക.",
     bloodTestRequiredFirst = "ബ്ലഡ് ഗ്രൂപ്പ് നൽകുന്നതിന് മുമ്പ് രക്തപരിശോധന ഹാജർ രേഖപ്പെടുത്തുക.",
-    invalidQrMessage = "അസാധുവായ QR കോഡ്. ശരിയായ MEDICAMP പാസ് സ്കാൻ ചെയ്യുക.",
+    invalidQrMessage = "അസാധുവായ QR കോഡ്. ശരിയായ MEDCAMP പാസ് സ്കാൻ ചെയ്യുക.",
     participantNotFound = "ഈ QR ടോക്കണിനോ ഐഡിക്കോ രജിസ്ട്രേഷൻ കണ്ടെത്താനായില്ല.",
     copyId = "ഐഡി പകർത്തുക",
     idCopied = "രജിസ്ട്രേഷൻ ഐഡി പകർത്തി",

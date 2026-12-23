@@ -606,7 +606,7 @@ class MedicampRepository @Inject constructor(
         medicalNotes: String?,
         selectedDepartments: List<DepartmentConfig>,
         languageCode: String,
-        campEdition: String = "MEDICAMP-2026"
+        campEdition: String = "MEDCAMP-2026"
     ): Result<RegistrationRecord> = runCatching {
         val db = database ?: error("Firebase not configured")
         val normalizedMobile = mobile.filter { it.isDigit() }.let {
@@ -773,7 +773,7 @@ class MedicampRepository @Inject constructor(
             privacyConsent = snap.child("privacyConsent").safeBoolean(true),
             status = snap.child("status").safeString("registered"),
             language = snap.child("language").safeString("en"),
-            campEdition = snap.child("campEdition").safeString("MEDICAMP-2026"),
+            campEdition = snap.child("campEdition").safeString("MEDCAMP-2026"),
             createdAt = snap.child("createdAt").safeLong(0L)
         )
     }

@@ -1,5 +1,6 @@
 package com.medicamp.app.ui.screens
 
+import com.medicamp.app.ui.components.RarePandaLoader
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -362,7 +363,7 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         if (isBusy) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            RarePandaLoader(size = 18.dp)
                         } else {
                             Text("Update Password")
                         }

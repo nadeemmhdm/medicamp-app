@@ -1,5 +1,7 @@
 package com.medicamp.app.ui.screens
 
+import com.medicamp.app.ui.components.AnimatedMedLogo
+import com.medicamp.app.ui.components.RarePandaLoader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,12 +108,7 @@ fun LoginScreen(
                     modifier = Modifier.size(72.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.LocalHospital,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(40.dp)
-                        )
+                        AnimatedMedLogo()
                     }
                 }
 
@@ -270,11 +267,7 @@ fun LoginScreen(
                                 .height(50.dp)
                         ) {
                             if (loginState is LoginUiState.Loading) {
-                                CircularProgressIndicator(
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(22.dp),
-                                    strokeWidth = 2.dp
-                                )
+                                RarePandaLoader(size = 22.dp)
                             } else {
                                 Text(strings.loginButton, fontWeight = FontWeight.SemiBold)
                             }

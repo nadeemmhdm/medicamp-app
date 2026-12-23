@@ -1,5 +1,6 @@
 package com.medicamp.app.ui.components
 
+import com.medicamp.app.ui.components.RarePandaLoader
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -82,7 +83,7 @@ fun OfflineStatusBanner(isOnline: Boolean) {
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OfflineCloudLoader(size = 44.dp)
+            RarePandaLoader(size = 44.dp)
             Spacer(modifier = Modifier.width(10.dp))
             Column {
                 Text(
@@ -133,7 +134,7 @@ fun DatabaseStatusCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            BouncingBallsLoader()
+            RarePandaLoader()
             Spacer(Modifier.height(8.dp))
             Text(
                 "Syncing live Firebase records...",

@@ -24,7 +24,7 @@ class TotpHelperTest {
         val secret = TotpHelper.generateSecret()
         assertTrue(secret.length >= 32)
         val uri = TotpHelper.buildOtpAuthUri("admin@medicamp.org", secret)
-        assertTrue(uri.startsWith("otpauth://totp/MEDICAMP:admin@medicamp.org?secret=$secret"))
+        assertTrue(uri.startsWith("otpauth://totp/MEDCAMP:admin@medicamp.org?secret=$secret"))
         val code = TotpHelper.generateCode(secret)
         assertTrue(TotpHelper.verifyCode(secret, code))
     }

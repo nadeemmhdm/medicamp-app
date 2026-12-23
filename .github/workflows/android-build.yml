@@ -2,7 +2,7 @@ name: Android CI & APK Build
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, "feature/**" ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
@@ -31,6 +31,15 @@ jobs:
             echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
           fi
 
+      - name: Restore signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/medcamp.p12"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/medcamp.p12" >> "$GITHUB_ENV"
+          fi
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -47,6 +56,8 @@ jobs:
 
       - name: Build Release APK
         run: gradle assembleRelease
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -61,11 +72,11 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
 
       - name: Publish GitHub Release
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0-${{ github.run_number }}
-          name: MEDICAMP Android v1.1.0 (Build ${{ github.run_number }})
+          tag_name: v1.2.0-${{ github.run_number }}
+          name: MEDICAMP Android v1.2.0 (Build ${{ github.run_number }})
           body: |
             Automated MEDICAMP Admin & Volunteer Android APK release from commit `${{ github.sha }}`.
             - `app-release.apk` — Minified release build

@@ -12,7 +12,7 @@ class QrPayloadParserTest {
     @Test
     fun `parses website JSON QR payload accurately`() {
         val json = """
-            {"app":"MEDICAMP","id":"MC-2026-00042","token":"MCQR-A1B2C3D4E5F60718293A4B5C6D7E8F90","name":"Asha","depts":["general-medicine"]}
+            {"app":"MEDCAMP","id":"MC-2026-00042","token":"MCQR-A1B2C3D4E5F60718293A4B5C6D7E8F90","name":"Asha","depts":["general-medicine"]}
         """.trimIndent()
         val parsed = QrPayloadParser.parse(json)
         assertTrue(parsed.isValidFormat)

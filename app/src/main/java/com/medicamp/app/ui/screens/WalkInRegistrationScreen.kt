@@ -1,5 +1,6 @@
 package com.medicamp.app.ui.screens
 
+import com.medicamp.app.ui.components.RarePandaLoader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -213,7 +214,7 @@ fun WalkInRegistrationScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "Syncs directly to the shared MEDICAMP Firebase database",
+                    "Syncs directly to the shared MEDCAMP Firebase database",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -414,7 +415,7 @@ fun WalkInRegistrationScreen(
             modifier = Modifier.fillMaxWidth().height(52.dp)
         ) {
             if (isBusy) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                RarePandaLoader(size = 20.dp)
             } else {
                 Text("Complete Live Registration", fontWeight = FontWeight.Bold)
             }

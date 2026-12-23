@@ -1,5 +1,7 @@
 package com.medicamp.app.ui.components
 
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -208,49 +210,25 @@ fun OfflineCloudLoader(
 }
 
 /*
- * From Uiverse.io by SteveBloX - https://uiverse.io/SteveBloX/happy-emu-33
- * MIT License, Copyright (c) Google / Travis Horn - https://codepen.io/travishorn/pen/YyGVRG
+ * From Uiverse.io by PriyanshuGupta28 - https://uiverse.io/PriyanshuGupta28/rare-panda-30
+ * MIT License, Copyright (c) PriyanshuGupta28 (Priyanshu Gupta)
  */
 @Composable
-fun BouncingBallsLoader(
-    modifier: Modifier = Modifier
-) {
-    val transition = rememberInfiniteTransition(label = "bouncingBalls")
-    val colors = listOf(
-        Color(0xFF4285F5),
-        Color(0xFFEA4436),
-        Color(0xFFFBBD06),
-        Color(0xFF34A952)
-    )
-    val delays = listOf(0, 250, 500, 750)
-
-    Row(
-        modifier = modifier.height(52.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        colors.forEachIndexed { idx, color ->
-            val offsetY by transition.animateFloat(
-                initialValue = -8f,
-                targetValue = 14f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(
-                        durationMillis = 1000,
-                        delayMillis = delays[idx],
-                        easing = FastOutSlowInEasing
-                    ),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "ball$idx"
-            )
-            Box(
-                modifier = Modifier
-                    .offset(y = offsetY.dp)
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(color)
-            )
+fun RarePandaLoader(modifier: Modifier = Modifier, size: Dp = 50.dp) {
+    val t = rememberInfiniteTransition(label = "rarePanda")
+    val eased by t.animateFloat(0f, 180f, infiniteRepeatable(tween(1000, easing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f))), label = "outer")
+    val linear by t.animateFloat(0f, 180f, infiniteRepeatable(tween(1000, easing = LinearEasing)), label = "inner")
+    Canvas(modifier.size(size)) {
+        val u = this.size.width / 50f
+        fun dots(angle: Float, inset: Float, r: Float, color: Color) = rotate(angle) {
+            val near = (inset + r) * u
+            val far = this.size.width - near
+            listOf(Offset(center.x, near), Offset(center.x, far), Offset(far, center.y), Offset(near, center.y))
+                .forEach { drawCircle(color, r * 0.92f * u, it) }
         }
+        dots(eased, 0f, 6f, Color(0xFF1692F8))
+        // second ring: the same blue with hue rotated 45 degrees
+        dots(linear, 4f, 4f, Color(0xFF6E7BFF))
     }
 }
 
@@ -296,8 +274,10 @@ fun MedicampGlassNavBar(
             ) {
                 items.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
+                    val source = remember { MutableInteractionSource() }
+                    val pressed by source.collectIsPressedAsState()
                     val scale by animateFloatAsState(
-                        targetValue = if (selected) 1.12f else 1.0f,
+                        targetValue = if (pressed) 0.98f else if (selected) 1.12f else 1.0f,
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessMedium
@@ -321,7 +301,7 @@ fun MedicampGlassNavBar(
                             .clip(RoundedCornerShape(999.dp))
                             .background(bgColor)
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = source,
                                 indication = null
                             ) { onSelect(index) }
                             .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -721,5 +701,21 @@ fun NeumorphicParticipantCard(
 
             StatusPill(text = statusText, color = statusColor)
         }
+    }
+}
+
+/** MEDCAMP mark with a heartbeat pulse and an expanding ring. */
+@Composable
+fun AnimatedMedLogo(modifier: Modifier = Modifier) {
+    val t = rememberInfiniteTransition(label = "logo")
+    val p by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "pulse")
+    Canvas(modifier.size(72.dp)) {
+        val beat = 1f + 0.08f * kotlin.math.sin(p * 6.283f * 2f) * (1f - p)
+        val r = size.width * 0.34f * beat
+        drawCircle(Color(0xFF1692F8).copy(alpha = 0.35f * (1f - p)), size.width * (0.34f + 0.16f * p))
+        drawCircle(Color(0xFF0B57D0), r)
+        val w = r * 0.34f
+        drawLine(Color.White, Offset(center.x - r * 0.55f, center.y), Offset(center.x + r * 0.55f, center.y), w)
+        drawLine(Color.White, Offset(center.x, center.y - r * 0.55f), Offset(center.x, center.y + r * 0.55f), w)
     }
 }

@@ -81,7 +81,7 @@ class MainViewModel @Inject constructor(
                     }
                 }
                 AuthResult.Unauthorized -> _loginState.value = LoginUiState.Error(
-                    "Access denied. Your account is not authorized as MEDICAMP staff."
+                    "Access denied. Your account is not authorized as MEDCAMP staff."
                 )
                 AuthResult.Disabled -> _loginState.value = LoginUiState.Error(
                     "Your staff account has been disabled by an Administrator."

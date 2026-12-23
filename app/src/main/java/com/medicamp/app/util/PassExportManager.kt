@@ -69,7 +69,7 @@ object PassExportManager {
             textSize = 38f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("MEDICAMP PASS", 44f, 66f, titlePaint)
+        canvas.drawText("MEDCAMP PASS", 44f, 66f, titlePaint)
 
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#DBEAFE")
@@ -177,7 +177,7 @@ object PassExportManager {
         language: AppLanguage
     ): File {
         val bitmap = generateIdCardBitmap(participant, settings, language)
-        val file = File(exportDir(context), "MEDICAMP-${participant.registration.registrationId}.png")
+        val file = File(exportDir(context), "MEDCAMP-${participant.registration.registrationId}.png")
         FileOutputStream(file).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
@@ -199,7 +199,7 @@ object PassExportManager {
         page.canvas.drawBitmap(scaled, 40f, 40f, null)
         doc.finishPage(page)
 
-        val file = File(exportDir(context), "MEDICAMP-${participant.registration.registrationId}.pdf")
+        val file = File(exportDir(context), "MEDCAMP-${participant.registration.registrationId}.pdf")
         FileOutputStream(file).use { out ->
             doc.writeTo(out)
         }
@@ -245,7 +245,7 @@ object PassExportManager {
             val canvas = page.canvas
             canvas.drawColor(Color.WHITE)
 
-            canvas.drawText("MEDICAMP — $title", margin, 36f, titlePaint)
+            canvas.drawText("MEDCAMP — $title", margin, 36f, titlePaint)
             canvas.drawText("Generated: $dateStr · Total rows: ${rows.size}", margin, 54f, cellPaint)
 
             var y = 82f

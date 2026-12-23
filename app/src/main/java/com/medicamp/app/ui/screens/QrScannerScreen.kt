@@ -266,7 +266,7 @@ fun QrScannerScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        "Camera permission is required to scan MEDICAMP QR passes.",
+                        "Camera permission is required to scan MEDCAMP QR passes.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(modifier = Modifier.height(12.dp))

@@ -1,5 +1,10 @@
 package com.medicamp.app
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import com.medicamp.app.ui.components.AnimatedMedLogo
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,7 +63,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            var splash by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(2000)
+                splash = false
+            }
             MedicampRoot()
+            androidx.compose.animation.AnimatedVisibility(visible = splash, exit = fadeOut()) { SplashScreen() }
         }
     }
 }
@@ -375,4 +386,35 @@ private fun notifyRegistration(context: android.content.Context, name: String, i
         .setContentText("$name ($id)")
         .build()
     manager.notify(id.hashCode(), note)
+}
+
+@Composable
+private fun SplashScreen() {
+    val grow = remember { androidx.compose.animation.core.Animatable(0.4f) }
+    LaunchedEffect(Unit) {
+        grow.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 200f))
+    }
+    val blue = androidx.compose.ui.graphics.Color(0xFF0B57D0)
+    Box(
+        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White)
+            .clickable(enabled = true, onClick = {}).navigationBarsPadding()
+    ) {
+        androidx.compose.foundation.layout.Column(
+            Modifier.align(androidx.compose.ui.Alignment.Center).graphicsLayer {
+                scaleX = grow.value
+                scaleY = grow.value
+            },
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+        ) {
+            AnimatedMedLogo()
+            Text("MEDCAMP", color = blue, fontSize = 30.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
+        }
+        androidx.compose.foundation.layout.Column(
+            Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 32.dp),
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+        ) {
+            Text("From", color = androidx.compose.ui.graphics.Color.Gray, fontSize = 12.sp)
+            Text("NM DEV", color = blue, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        }
+    }
 }

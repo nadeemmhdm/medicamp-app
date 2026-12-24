@@ -61,33 +61,22 @@ object WhatsAppHelper {
         context.startActivity(intent)
     }
 
-    fun sharePdfViaWhatsApp(
-        context: Context,
-        pdfFile: File,
-        message: String,
-        mobile: String
-    ) {
-        val uri = PassExportManager.getUriForFile(context, pdfFile)
-        val waIntent = Intent(Intent.ACTION_SEND).apply {
+    fun sharePdfViaWhatsApp(context: Context, pdfFile: File, message: String, mobile: String) {
+        val send = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
-            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_STREAM, PassExportManager.getUriForFile(context, pdfFile))
             putExtra(Intent.EXTRA_TEXT, message)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             putExtra("jid", "${normalizeIndianWhatsAppNumber(mobile)}@s.whatsapp.net")
-            setPackage("com.whatsapp")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        try {
-            context.startActivity(waIntent)
-        } catch (_: Exception) {
-            // WhatsApp not installed or WhatsApp Business used -> fall back to system share sheet
-            val chooser = Intent(Intent.ACTION_SEND).apply {
-                type = "application/pdf"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_TEXT, message)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        for (app in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+            try {
+                context.startActivity(send.setPackage(app))
+                return
+            } catch (_: android.content.ActivityNotFoundException) {
             }
-            context.startActivity(Intent.createChooser(chooser, "Share MEDCAMP Pass"))
         }
+        context.startActivity(Intent.createChooser(send.setPackage(null), "Send reminder"))
     }
 
     fun shareQrViaWhatsApp(context: Context, mobile: String, qr: android.graphics.Bitmap, message: String) {

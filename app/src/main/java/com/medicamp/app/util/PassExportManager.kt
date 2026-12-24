@@ -223,7 +223,9 @@ object PassExportManager {
         return file
     }
 
-    fun csvEscape(value: String): String {
+    fun csvEscape(input: String): String {
+        // Stop spreadsheet apps running registration text as a formula
+        val value = if (input.length > 1 && input.first() in "=+-@\t\r") "'$input" else input
         return if (value.contains(',') || value.contains('"') || value.contains('\n')) {
             "\"${value.replace("\"", "\"\"")}\""
         } else {

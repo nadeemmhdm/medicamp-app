@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        window.decorView.filterTouchesWhenObscured = true // tapjacking
         setContent {
             var splash by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
             LaunchedEffect(Unit) {
@@ -146,9 +147,13 @@ fun MedicampRoot(
 
     var welcome by remember { mutableStateOf<String?>(null) }
     var greeted by remember { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(staff, totpVerifiedUid) {
         val u = staff
-        if (u == null) greeted = null
+        if (u == null) {
+            greeted = null
+            java.io.File(context.cacheDir, "exports").deleteRecursively() // patient PDFs and QR images
+        }
         else if (greeted != u.uid && (!u.totpEnabled || u.totpSecret.isNullOrBlank() || totpVerifiedUid == u.uid)) {
             greeted = u.uid
             welcome = u.name
@@ -156,7 +161,6 @@ fun MedicampRoot(
             welcome = null
         }
     }
-    val context = androidx.compose.ui.platform.LocalContext.current
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val isAdmin = staff?.role == StaffRole.ADMIN
     LaunchedEffect(isAdmin) {

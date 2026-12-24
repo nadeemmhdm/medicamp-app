@@ -647,7 +647,7 @@ class MedicampRepository @Inject constructor(
         }
 
         val year = Calendar.getInstance().get(Calendar.YEAR)
-        val registrationId = "MC-$year-${seq.toString().padStart(5, '0')}"
+        val registrationId = "PH-$year-${seq.toString().padStart(5, '0')}"
 
         val randomBytes = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val qrToken = "MCQR-" + randomBytes.joinToString("") { "%02X".format(it) }
@@ -698,7 +698,12 @@ class MedicampRepository @Inject constructor(
                 "createdAt" to now
             )
         )
-        db.reference.updateChildren(updates).await()
+        try {
+            db.reference.updateChildren(updates).await()
+        } catch (e: Exception) {
+            if (e.message?.contains("permission", ignoreCase = true) != true) throw e
+            error("Not saved. This name and mobile may already be registered, or the database rules need updating.")
+        }
 
         RegistrationRecord(
             regKey = regKey,

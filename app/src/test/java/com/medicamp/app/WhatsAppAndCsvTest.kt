@@ -29,4 +29,9 @@ class WhatsAppAndCsvTest {
         assertEquals(StaffRole.VOLUNTEER, StaffRole.fromWire("VOLUNTEER"))
         assertNull(StaffRole.fromWire("superadmin"))
     }
+
+    @Test
+    fun csvBlocksFormulas() {
+        org.junit.Assert.assertEquals("'=1+1", PassExportManager.csvEscape("=1+1"))
+    }
 }

@@ -279,7 +279,11 @@ fun ProfileScreen(
                                     )
                                     IconButton(onClick = {
                                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        cm.setPrimaryClip(ClipData.newPlainText("2FA Secret", pendingSecret))
+                                        val clip = ClipData.newPlainText("2FA Secret", pendingSecret)
+                                        clip.description.extras = android.os.PersistableBundle().apply {
+                                            putBoolean("android.content.extra.IS_SENSITIVE", true)
+                                        }
+                                        cm.setPrimaryClip(clip)
                                         Toast.makeText(context, "Secret copied", Toast.LENGTH_SHORT).show()
                                     }) {
                                         Icon(Icons.Default.ContentCopy, contentDescription = "Copy secret", modifier = Modifier.size(18.dp))

@@ -92,7 +92,8 @@ fun ProfileScreen(
     onEnableTotp: (String, String) -> Unit,
     onDisableTotp: (String) -> Unit,
     onSignOut: () -> Unit,
-    onClearMessage: () -> Unit
+    onClearMessage: () -> Unit,
+    onOpenAbout: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showSetup2fa by remember { mutableStateOf(false) }
@@ -143,6 +144,7 @@ fun ProfileScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            OutlinedButton(onClick = onOpenAbout, modifier = Modifier.fillMaxWidth()) { Text("About, Terms & Privacy") }
             if (onBack != null) {
             }
 

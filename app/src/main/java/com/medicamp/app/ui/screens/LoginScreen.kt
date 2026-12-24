@@ -65,7 +65,8 @@ fun LoginScreen(
     onVerifyTotp: (String) -> Unit,
     onCancelTotp: () -> Unit,
     onForgotPassword: (String) -> Unit,
-    onClearMessage: () -> Unit
+    onClearMessage: () -> Unit,
+    onOpenAbout: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     var email by remember { mutableStateOf("") }
@@ -267,6 +268,8 @@ fun LoginScreen(
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
+
+                        TextButton(onClick = onOpenAbout) { Text("About · Terms · Privacy") }
 
                         TextButton(
                             onClick = {

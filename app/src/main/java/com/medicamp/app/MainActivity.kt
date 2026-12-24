@@ -203,6 +203,7 @@ fun MedicampRoot(
                     ) {
                         composable("login") {
                             LoginScreen(
+                                onOpenAbout = { navController.navigate("about") },
                                 loginState = loginState,
                                 language = language,
                                 onToggleLanguage = mainViewModel::toggleLanguage,
@@ -214,9 +215,15 @@ fun MedicampRoot(
                             )
                         }
 
+                        composable("about") {
+                            com.medicamp.app.ui.screens.AboutScreen(onBack = {
+                                if (navController.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) navController.popBackStack()
+                            })
+                        }
                         composable("profile") {
                             val currentStaff = staff ?: return@composable
                             ProfileScreen(
+                                onOpenAbout = { navController.navigate("about") },
                                 staff = currentStaff,
                                 isBusy = profileBusy,
                                 statusMessage = profileMessage,

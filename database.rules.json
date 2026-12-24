@@ -34,8 +34,23 @@
           ".validate": "newData.hasChildren(['id', 'order', 'nameEn', 'nameMl', 'doctorEn', 'doctorMl', 'roomLabel', 'active']) && newData.child('id').isString() && newData.child('order').isNumber() && newData.child('order').val() >= 1 && newData.child('order').val() <= 10 && newData.child('nameEn').isString() && newData.child('nameMl').isString() && newData.child('active').isBoolean()"
         }
       },
-      "extra": {
-        ".validate": "newData.hasChildren(['instructionsEn', 'instructionsMl', 'registrationOpen']) && newData.child('registrationOpen').isBoolean()"
+      "showDoctorNames": {
+        ".validate": "newData.isBoolean()"
+      },
+      "confirmationMessage": {
+        ".validate": "newData.hasChildren(['instructionsEn','instructionsMl','updatedAt'])",
+        "instructionsEn": {
+          ".validate": "newData.isString() && newData.val().length <= 1000"
+        },
+        "instructionsMl": {
+          ".validate": "newData.isString() && newData.val().length <= 1000"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": "false"
+        }
       }
     },
     "counters": {
@@ -43,14 +58,24 @@
         ".read": true,
         ".write": true,
         ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+      },
+      "registrationIdSeq": {
+        ".read": true,
+        ".write": true,
+        ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 2001) || (data.exists() && newData.val() === data.val() + 1))"
       }
     },
     "registrations": {
       ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('staff').child(auth.uid).child('active').val() === true && (root.child('staff').child(auth.uid).child('role').val() === 'admin' || root.child('staff').child(auth.uid).child('role').val() === 'volunteer')))",
-      ".indexOn": ["createdAt", "registrationId", "mobile", "status"],
+      ".indexOn": [
+        "createdAt",
+        "registrationId",
+        "mobile",
+        "status"
+      ],
       "$regKey": {
         ".write": "(!data.exists() && newData.exists()) || (auth != null && root.child('admins').child(auth.uid).val() === true)",
-        ".validate": "newData.hasChildren(['registrationId', 'qrToken', 'fullName', 'age', 'gender', 'mobile', 'place', 'hasMedicalConditions', 'selectedDepartments', 'bloodDonationWillingness', 'privacyConsent', 'status', 'createdAt', 'language']) && newData.child('registrationId').isString() && newData.child('registrationId').val().matches(/^MC-[0-9]{4}-[0-9A-Z]{4,10}$/) && newData.child('qrToken').isString() && newData.child('qrToken').val().length >= 16 && newData.child('qrToken').val().length <= 128 && newData.child('fullName').isString() && newData.child('fullName').val().length >= 2 && newData.child('fullName').val().length <= 120 && newData.child('age').isNumber() && newData.child('age').val() >= 1 && newData.child('age').val() <= 120 && newData.child('gender').isString() && (newData.child('gender').val() === 'male' || newData.child('gender').val() === 'female' || newData.child('gender').val() === 'other' || newData.child('gender').val() === 'prefer_not_to_say') && newData.child('mobile').isString() && newData.child('mobile').val().matches(/^[6-9][0-9]{9}$/) && newData.child('place').isString() && newData.child('place').val().length >= 2 && newData.child('place').val().length <= 120 && newData.child('hasMedicalConditions').isBoolean() && newData.child('selectedDepartments').hasChildren() && (newData.child('bloodDonationWillingness').val() === 'yes' || newData.child('bloodDonationWillingness').val() === 'no' || newData.child('bloodDonationWillingness').val() === 'maybe') && newData.child('privacyConsent').val() === true && (newData.child('status').val() === 'registered' || newData.child('status').val() === 'checked_in' || newData.child('status').val() === 'completed')",
+        ".validate": "newData.hasChildren(['registrationId', 'qrToken', 'fullName', 'age', 'gender', 'mobile', 'place', 'hasMedicalConditions', 'selectedDepartments', 'bloodDonationWillingness', 'status', 'createdAt', 'language']) && newData.child('registrationId').isString() && newData.child('registrationId').val().matches(/^((PH-[0-9]{6}-[0-9]{4})|(PH-[0-9]{4}-[0-9]{5})|(PKM-[0-9]{4})|(MC-[0-9]{4}-[0-9A-Z]{4,10}))$/) && newData.child('qrToken').isString() && newData.child('qrToken').val().length >= 16 && newData.child('qrToken').val().length <= 128 && newData.child('fullName').isString() && newData.child('fullName').val().length >= 2 && newData.child('fullName').val().length <= 120 && newData.child('age').isNumber() && newData.child('age').val() >= 1 && newData.child('age').val() <= 120 && newData.child('gender').isString() && (newData.child('gender').val() === 'male' || newData.child('gender').val() === 'female' || newData.child('gender').val() === 'other' || newData.child('gender').val() === 'prefer_not_to_say') && newData.child('mobile').isString() && newData.child('mobile').val().matches(/^[6-9][0-9]{9}$/) && newData.child('place').isString() && newData.child('place').val().length >= 2 && newData.child('place').val().length <= 120 && newData.child('hasMedicalConditions').isBoolean() && newData.child('selectedDepartments').hasChildren() && (newData.child('bloodDonationWillingness').val() === 'yes' || newData.child('bloodDonationWillingness').val() === 'no' || newData.child('bloodDonationWillingness').val() === 'maybe') && (newData.child('status').val() === 'registered' || newData.child('status').val() === 'checked_in' || newData.child('status').val() === 'completed') && (data.exists() || (auth != null && root.child('staff').child(auth.uid).child('active').val() === true) || (newData.child('houseName').isString() && newData.child('houseName').val().length >= 2 && newData.child('houseName').val().length <= 120)) && (!newData.child('houseName').exists() || (newData.child('houseName').isString() && newData.child('houseName').val().length >= 2 && newData.child('houseName').val().length <= 120))",
         "status": {
           ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || root.child('staff').child(auth.uid).child('active').val() === true)",
           ".validate": "newData.val() === 'registered' || newData.val() === 'checked_in' || newData.val() === 'completed'"
@@ -83,7 +108,10 @@
     },
     "auditLogs": {
       ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
-      ".indexOn": ["participantRegKey", "timestamp"],
+      ".indexOn": [
+        "participantRegKey",
+        "timestamp"
+      ],
       "$logId": {
         ".write": "auth != null && !data.exists() && newData.exists() && (root.child('admins').child(auth.uid).val() === true || root.child('staff').child(auth.uid).child('active').val() === true)",
         ".validate": "newData.hasChildren(['participantRegKey', 'registrationId', 'action', 'changedByUid', 'timestamp']) && newData.child('changedByUid').val() === auth.uid"
@@ -93,6 +121,68 @@
       ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "$logId": {
         ".write": "auth != null && !data.exists() && newData.exists() && root.child('admins').child(auth.uid).val() === true"
+      }
+    },
+    "registrationConfirmations": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$registrationKey": {
+        ".read": true,
+        ".validate": "newData.hasChildren(['id','full_name','whatsapp_number','registration_data','status','link_active','instructions_en','instructions_ml','qr_code_url_or_data']) && newData.child('id').val() === $registrationKey",
+        "id": {
+          ".validate": "newData.isString()"
+        },
+        "full_name": {
+          ".validate": "newData.isString()"
+        },
+        "whatsapp_number": {
+          ".validate": "newData.isString()"
+        },
+        "instructions_en": {
+          ".validate": "newData.isString()"
+        },
+        "instructions_ml": {
+          ".validate": "newData.isString()"
+        },
+        "qr_code_url_or_data": {
+          ".validate": "newData.isString()"
+        },
+        "registration_data": {
+          "registration_id": {
+            ".validate": "newData.isString()"
+          },
+          "full_name": {
+            ".validate": "newData.isString()"
+          },
+          "age": {
+            ".validate": "newData.isNumber()"
+          },
+          "gender": {
+            ".validate": "newData.isString()"
+          },
+          "whatsapp_number": {
+            ".validate": "newData.isString()"
+          },
+          "camp_date": {
+            ".validate": "newData.isString()"
+          },
+          ".validate": "newData.hasChildren(['registration_id', 'full_name', 'age', 'gender', 'whatsapp_number', 'camp_date'])",
+          "$other": {
+            ".validate": "false"
+          }
+        },
+        "status": {
+          ".validate": "newData.val() === 'pending' || newData.val() === 'confirmed' || newData.val() === 'verified'"
+        },
+        "link_active": {
+          ".validate": "newData.isBoolean()"
+        },
+        "verified_at": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": "false"
+        }
       }
     }
   }
